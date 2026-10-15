@@ -1,0 +1,18 @@
+[
+  {
+    "mode": "audio",
+    "passed": true,
+    "bytes": 6769831,
+    "streams": [
+      "audio"
+    ]
+  },
+  {
+    "mode": "mute",
+    "passed": true,
+    "bytes": 30635487,
+    "streams": [
+      "video"
+    ]
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "checks": [
+    "preferences persisted",
+    "actual quality and safe text rendering",
+    "audio job payload and readiness",
+    "mute payload and cancellation",
+    "multiple links downloaded sequentially",
+    "mobile layout has no horizontal overflow",
+    "no browser script errors",
+    "real XHS browser parse -> managed job -> ready",
+    "real XHS browser save completed"
+  ],
+  "screenshots": [
+    "frontend-desktop.png",
+    "frontend-tasks.png",
+    "frontend-mobile.png",
+    "frontend-xhs.png"
+  ]
+}

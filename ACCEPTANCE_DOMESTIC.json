@@ -1,0 +1,28 @@
+{
+  "platform": "kuaishou",
+  "scope": "one public image album, not video",
+  "url": "https://v.m.chenzhongtech.com/fw/photo/3xbr5pi8hxi4e6s",
+  "passed": true,
+  "images": [
+    {
+      "bytes": 122594,
+      "width": 1080,
+      "height": 1440
+    },
+    {
+      "bytes": 125829,
+      "width": 1080,
+      "height": 1440
+    },
+    {
+      "bytes": 126656,
+      "width": 1080,
+      "height": 1440
+    },
+    {
+      "bytes": 172121,
+      "width": 1080,
+      "height": 1440
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+[
+  {
+    "platform": "youtube",
+    "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+    "status": "ok",
+    "title": "Me at the zoo",
+    "video_options": 2,
+    "gallery": 0,
+    "download_verified": true,
+    "bytes": 440627,
+    "file": "e53e50d08685bdfc70bae0c3_c1081fdfe9104d9aac28d27e2c5ea802.mp4",
+    "elapsed_seconds": 6.77
+  },
+  {
+    "platform": "bilibili",
+    "url": "https://www.bilibili.com/video/BV117411r7R1",
+    "status": "ok",
+    "title": "当我给拜年祭的快板加了电音配乐…",
+    "video_options": 4,
+    "gallery": 0,
+    "download_verified": true,
+    "bytes": 33149477,
+    "file": "ac3951220c6c45517f83276f_ec6e6a2d7292404f8c1246e3c483da50.mp4",
+    "elapsed_seconds": 34.44
+  },
+  {
+    "platform": "instagram",
+    "url": "https://www.instagram.com/p/Dc1MHf5R5Tq/",
+    "status": "ok",
+    "title": "Video by mynameispoodi",
+    "video_options": 2,
+    "gallery": 0,
+    "download_verified": true,
+    "bytes": 2795712,
+    "file": "986e30a7af736858fe27e24e_ae174136c8fe41fd9141e45cff71ddb2.mp4",
+    "elapsed_seconds": 9.48
+  },
+  {
+    "platform": "twitter",
+    "url": "https://x.com/FarukB044/status/1932606495599870417",
+    "status": "error",
+    "title": "",
+    "video_options": 0,
+    "gallery": 0,
+    "error": "解析失败: ERROR: [twitter] 1932606495599870417: You are not authorized to view this protected tweet. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+    "elapsed_seconds": 1.06
+  },
+  {
+    "platform": "douyin",
+    "url": "https://www.douyin.com/video/7660097831113428275",
+    "status": "error",
+    "title": "",
+    "video_options": 0,
+    "gallery": 0,
+    "error": "抖音视频解析失败，未获取到有效播放地址或视频已下架",
+    "elapsed_seconds": 2.27
+  },
+  {
+    "platform": "xiaohongshu",
+    "url": "http://xhslink.com/o/6oKW7wkJf09",
+    "status": "error",
+    "title": "",
+    "video_options": 0,
+    "gallery": 0,
+    "error": "未在该小红书笔记中获取到有效视频或图集数据",
+    "elapsed_seconds": 2.86
+  },
+  {
+    "platform": "kuaishou",
+    "url": "https://www.kuaishou.com/short-video/3xmfsym3xtk53ek",
+    "status": "error",
+    "title": "",
+    "video_options": 0,
+    "gallery": 0,
+    "error": "解析失败: ERROR: [generic] 3xmfsym3xtk53ek: Unable to download webpage: _ssl.c:993: The handshake operation timed out (caused by TransportError('_ssl.c:993: The handshake operation timed out'))",
+    "elapsed_seconds": 15.5
+  }
+]

@@ -1,0 +1,389 @@
+import urllib.parse
+import asyncio
+import os
+import secrets
+from pathlib import Path
+from fastapi import FastAPI, Query, Request, BackgroundTasks, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from typing import Optional
+
+from app.config import STATIC_DIR
+from app.extractors.base import ParsedResult
+from app.extractors.router import detect_platform, route_and_parse
+from app.services.stream_proxy import stream_media, is_safe_url
+from app.services.download_manager import (
+    prepare_download,
+    cleanup_file,
+    acquire_file_lease,
+    release_file_lease,
+    sanitize_filename,
+    TEMP_DIR,
+    start_temp_cleaner,
+    stop_temp_cleaner,
+    ManagedFileResponse,
+    stop_downloads,
+)
+from app.services.updater import (
+    get_engine_status,
+    perform_upgrade_sync,
+    start_background_updater,
+)
+
+app = FastAPI(title="Freddeazy API", version="1.0.0")
+
+@app.on_event("startup")
+async def on_startup():
+    # Keep the running engine reproducible. Updates are explicit, not silent.
+    start_temp_cleaner()
+
+@app.on_event("shutdown")
+async def on_shutdown():
+    stop_temp_cleaner()
+    await asyncio.to_thread(stop_downloads)
+
+@app.middleware('http')
+async def access_control(request: Request, call_next):
+    from fastapi.responses import JSONResponse
+    if request.url.path.startswith('/api/') or request.method == 'POST':
+        origin = request.headers.get('origin')
+        if origin and origin.rstrip('/') != str(request.base_url).rstrip('/'):
+            return JSONResponse({'detail':'不允许跨站请求'}, status_code=403)
+        key = os.getenv('ORBIT_API_KEY', '')
+        peer = request.client.host if request.client else ''
+        if key:
+            if not secrets.compare_digest(request.headers.get('x-api-key', ''), key):
+                return JSONResponse({'detail':'需要有效的 API Key'}, status_code=401)
+        elif peer not in ('127.0.0.1', '::1', 'testclient'):
+            return JSONResponse({'detail':'默认仅允许本机使用；远程访问需配置 ORBIT_API_KEY'}, status_code=403)
+    return await call_next(request)
+
+# Enable CORS for all origins
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+class ParseRequest(BaseModel):
+    url: str = Field(min_length=1,max_length=4096)
+
+class PrepareRequest(BaseModel):
+    url: str = Field(min_length=1,max_length=4096)
+    quality: Optional[str] = Field(default='1080',pattern=r'^(?:max|audio|[0-9]{2,4})$')
+    is_audio: Optional[bool] = False
+    title: Optional[str] = Field(default='video',max_length=200)
+    platform: Optional[str] = "generic"
+    mute: bool = False
+
+class CobaltRequest(BaseModel):
+    url: str = Field(min_length=1,max_length=4096)
+    videoQuality: str = Field(default='1080',pattern=r'^(?:max|[0-9]{2,4})$')
+    downloadMode: str = Field(default='auto',pattern=r'^(?:auto|audio|mute)$')
+
+@app.post("/api/detect")
+async def api_detect(payload: ParseRequest):
+    key, name = detect_platform(payload.url)
+    return {"platform": key, "name": name}
+
+@app.post("/api/parse")
+async def api_parse(payload: ParseRequest):
+    result = await route_and_parse(payload.url)
+    return result
+
+@app.post('/api/jobs', status_code=202)
+async def api_create_job(payload: PrepareRequest):
+    from app.services.jobs import create_job
+    from app.extractors.router import extract_first_url
+    url=extract_first_url(payload.url) or payload.url.strip()
+    if not await asyncio.to_thread(is_safe_url,url):
+        raise HTTPException(status_code=403,detail='禁止访问本地、内部或无效地址')
+    try:
+        return await create_job(url,payload.title or 'video',payload.quality or '1080',payload.is_audio or False,payload.mute)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=429,detail=str(exc))
+
+@app.get('/api/jobs/{job_id}')
+async def api_job_status(job_id:str):
+    from app.services.jobs import snapshot
+    try:return snapshot(job_id)
+    except KeyError:raise HTTPException(status_code=404,detail='任务不存在或已过期')
+
+@app.delete('/api/jobs/{job_id}')
+async def api_cancel_job(job_id:str):
+    from app.services.jobs import cancel_job
+    try:return await cancel_job(job_id)
+    except KeyError:raise HTTPException(status_code=404,detail='任务不存在或已过期')
+
+@app.get("/api/stream")
+async def api_stream(
+    request: Request,
+    url: str = Query(...),
+    filename: str = Query("video.mp4"),
+    referer: str = Query(""),
+    mute: bool = Query(False)
+):
+    return await stream_media(request, target_url=url, filename=filename, referer=referer, mute=mute)
+
+@app.post("/api/prepare")
+async def api_prepare(payload: PrepareRequest):
+    if not await asyncio.to_thread(is_safe_url, payload.url):
+        raise HTTPException(status_code=403, detail="禁止访问本地、内部或无效地址")
+    try:
+        file_path = await prepare_download(
+            url=payload.url,
+            title=payload.title or "video",
+            quality=payload.quality or "1080",
+            is_audio=payload.is_audio or False,
+            platform=detect_platform(payload.url)[0],
+            muted=payload.mute
+        )
+        token = Path(file_path).name
+        ext = "mp3" if payload.is_audio else "mp4"
+        clean_title = sanitize_filename(payload.title or "video")
+        filename = f"{clean_title}.{ext}"
+
+        file_size_bytes = Path(file_path).stat().st_size
+        if file_size_bytes < 1024 * 1024:
+            size_str = f"{file_size_bytes / 1024:.1f} KB"
+        else:
+            size_str = f"{file_size_bytes / (1024 * 1024):.1f} MB"
+
+        return {
+            "status": "ok",
+            "file_token": token,
+            "filename": filename,
+            "filesize": file_size_bytes,
+            "filesize_formatted": size_str,
+            "download_url": f"/api/file/{token}?filename={urllib.parse.quote(filename)}"
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"下载转码失败: {e}")
+
+@app.get("/api/file/{token}")
+async def api_get_prepared_file(
+    token: str,
+    background_tasks: BackgroundTasks,
+    filename: Optional[str] = None
+):
+    safe_token = Path(token).name
+    if safe_token != token or Path(token).suffix.lower() not in ('.mp4', '.mp3'):
+        raise HTTPException(status_code=404, detail='无效的媒体文件标识')
+    file_path = TEMP_DIR / safe_token
+    if file_path.resolve().parent != TEMP_DIR.resolve():
+        raise HTTPException(status_code=404, detail='无效的媒体文件路径')
+    if not file_path.exists() or file_path.stat().st_size == 0:
+        raise HTTPException(status_code=404, detail="文件不存在或已失效，请重新解析下载")
+
+    ext = file_path.suffix.lstrip(".").lower()
+    media_type = "audio/mpeg" if ext == "mp3" else "video/mp4"
+    out_filename = filename or file_path.name
+    return ManagedFileResponse(
+        path=str(file_path),
+        filename=out_filename,
+        media_type=media_type
+    )
+
+@app.get("/api/download")
+async def api_download(
+    url: str = Query(...),
+    quality: str = Query("1080"),
+    is_audio: bool = Query(False),
+    title: str = Query("video"),
+    platform: str = Query("generic"),
+    mute: bool = Query(False)
+):
+    if not await asyncio.to_thread(is_safe_url, url):
+        raise HTTPException(status_code=403, detail="Forbidden: Private or invalid address")
+    try:
+        file_path = await prepare_download(
+            url=url,
+            title=title,
+            quality=quality,
+            is_audio=is_audio,
+            platform=detect_platform(url)[0],
+            muted=mute is True
+        )
+        ext = "mp3" if is_audio else "mp4"
+        media_type = "audio/mpeg" if is_audio else "video/mp4"
+        clean_title = sanitize_filename(title)
+        filename = f"{clean_title}.{ext}"
+
+        return ManagedFileResponse(
+            path=file_path,
+            filename=filename,
+            media_type=media_type
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"下载转码失败: {e}")
+
+# Cobalt v10 / v11 compatible endpoints (POST / and POST /api/json)
+@app.post("/")
+@app.post("/api/json")
+async def cobalt_compat(payload: CobaltRequest, request: Request):
+    result = await route_and_parse(payload.url)
+    if result.status != "ok":
+        return {
+            "status": "error",
+            "error": {
+                "code": "error.api.fetch_failed",
+                "context": {
+                    "service": result.platform or "generic"
+                }
+            }
+        }
+
+    base_host = str(request.base_url).rstrip("/")
+    clean_title = sanitize_filename(result.title or "media")
+
+    # 1. Gallery slideshow response
+    if result.gallery and payload.downloadMode != "audio":
+        picker_items = []
+        for item in result.gallery:
+            encoded_url = urllib.parse.quote(item.url)
+            encoded_fn = urllib.parse.quote(item.filename or "image.jpg")
+            picker_items.append({
+                "type": item.type or "photo",
+                "url": f"{base_host}/api/stream?url={encoded_url}&filename={encoded_fn}",
+                "thumb": item.thumb or item.url
+            })
+        resp = {"status": "picker", "picker": picker_items}
+        # If gallery has background audio
+        audio_fmt = next((f for f in result.formats if f.is_audio_only), None)
+        if audio_fmt:
+            resp["audio"] = f"{base_host}/api/stream?url={urllib.parse.quote(audio_fmt.direct_url)}&filename={urllib.parse.quote(clean_title + '.mp3')}"
+            resp["audioFilename"] = f"{clean_title}.mp3"
+        return resp
+
+    # 2. Audio-only mode
+    if payload.downloadMode == "audio":
+        audio_fmt = next((f for f in result.formats if f.is_audio_only), None)
+        if not audio_fmt:
+            return {
+                "status": "error",
+                "error": {
+                    "code": "error.api.audio_not_found",
+                    "context": {"service": result.platform or "generic"}
+                }
+            }
+
+        target_stream = audio_fmt.download_url or audio_fmt.direct_url
+        if not target_stream or target_stream == payload.url or target_stream.startswith("/api/download"):
+            target_stream = audio_fmt.download_url or f"/api/download?url={urllib.parse.quote(payload.url)}&quality=audio&is_audio=true"
+
+        audio_fn = f"{clean_title}.mp3"
+        if target_stream.startswith("/api/download"):
+            tunnel_url = f"{base_host}{target_stream}"
+        else:
+            tunnel_url = f"{base_host}/api/stream?url={urllib.parse.quote(target_stream)}&filename={urllib.parse.quote(audio_fn)}"
+
+        return {
+            "status": "tunnel",
+            "url": tunnel_url,
+            "filename": audio_fn
+        }
+
+    # 3. Video mode with videoQuality selection and DASH detection
+    video_fmts = [f for f in result.formats if not f.is_audio_only]
+    target_fmt = None
+    req_q = 9999
+    if payload.videoQuality and payload.videoQuality.isdigit():
+        req_q = int(payload.videoQuality)
+    elif payload.videoQuality == "max":
+        req_q = 9999
+    elif payload.videoQuality:
+        # e.g. "1080", "720"
+        try:
+            req_q = int(payload.videoQuality)
+        except ValueError:
+            req_q = 1080
+
+    for f in video_fmts:
+        fq = int(f.quality) if (f.quality and str(f.quality).isdigit()) else 1080
+        if fq <= req_q:
+            target_fmt = f
+            break
+
+    if not target_fmt and video_fmts:
+        target_fmt = video_fmts[-1]
+    if not target_fmt:
+        target_fmt = result.formats[0] if result.formats else None
+
+    if not target_fmt:
+        return {
+            "status": "error",
+            "error": {
+                "code": "error.api.stream_not_found",
+                "context": {"service": result.platform or "generic"}
+            }
+        }
+
+    is_muted = payload.downloadMode == "mute"
+    video_fn = f"{clean_title}_muted.mp4" if is_muted else f"{clean_title}.mp4"
+
+    # For DASH / separate tracks, route through merge download path
+    is_dash = False
+    if getattr(target_fmt, "download_url", None) and "/api/download" in target_fmt.download_url:
+        is_dash = True
+    if target_fmt.direct_url == payload.url:
+        is_dash = True
+
+    if is_dash:
+        merge_path = target_fmt.download_url if getattr(target_fmt, "download_url", None) else f"/api/download?url={urllib.parse.quote(payload.url)}&quality={target_fmt.quality or '1080'}&title={urllib.parse.quote(clean_title)}"
+        if is_muted:
+            merge_path += '&mute=true'
+        return {
+            "status": "tunnel",
+            "url": f"{base_host}{merge_path}",
+            "filename": video_fn
+        }
+
+    target_stream = target_fmt.direct_url if target_fmt else result.default_download_url
+    if not target_stream or target_stream == payload.url:
+        merge_path = f"/api/download?url={urllib.parse.quote(payload.url)}&quality=1080&title={urllib.parse.quote(clean_title)}"
+        if is_muted:
+            merge_path += '&mute=true'
+        return {
+            "status": "tunnel",
+            "url": f"{base_host}{merge_path}",
+            "filename": video_fn
+        }
+
+    mute_param = "&mute=true" if is_muted else ""
+    return {
+        "status": "tunnel",
+        "url": f"{base_host}/api/stream?url={urllib.parse.quote(target_stream)}&filename={urllib.parse.quote(video_fn)}{mute_param}",
+        "filename": video_fn
+    }
+
+@app.get("/api/system/version")
+async def api_system_version():
+    return await asyncio.to_thread(get_engine_status)
+
+@app.get('/api/health')
+async def api_health():
+    import shutil
+    import yt_dlp
+    dependencies = {name:bool(shutil.which(name)) for name in ('ffmpeg','ffprobe','node')}
+    from app.services import download_manager as dm
+    with dm._state_lock:
+        active={'workers':sum(p.poll() is None for p in dm._workers),
+                'readers':sum(dm._active_file_leases.values()),
+                'reserved_bytes':sum(dm._storage_reservations.values())}
+    return {'status':'ok' if all(dependencies.values()) else 'degraded',
+            'dependencies':dependencies, 'engine_version':yt_dlp.version.__version__,
+            'automatic_upgrade':False, 'mode':'authenticated' if os.getenv('ORBIT_API_KEY') else 'local', 'active':active,
+            'platform_availability':'requires separate live validation'}
+
+@app.post("/api/system/update")
+async def api_system_update():
+    # Pip mutates the executing environment. Deployment upgrades require restart.
+    raise HTTPException(status_code=409, detail="请在停止服务后升级 yt-dlp，再重新启动；运行中不自动修改引擎")
+
+# Mount frontend static directory
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="static")

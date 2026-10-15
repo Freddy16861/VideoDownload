@@ -1,0 +1,43 @@
+# Local credentials and machine-specific configuration
+/cookies/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/.aws/
+/.codex/
+/.agents/
+
+# Python and JavaScript runtime artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+/.backend-tools/python/
+.pytest_cache/
+
+# Downloaded media, logs, and captured upstream pages
+/temp_downloads/
+/validation_pages/
+/validation_http/*
+!/validation_http/.gitkeep
+*.mp4
+*.mp3
+*.m4a
+*.webm
+*.part
+*.ytdl
+*.log
+*.zip
+
+# Independent reference repositories (not part of the running application)
+/cobalt/
+/Douyin_TikTok_Download_API/
+
+# Local editor and OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

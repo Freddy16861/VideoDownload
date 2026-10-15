@@ -1,0 +1,74 @@
+[
+  {
+    "check": "1440_quality_cap",
+    "observed": "https://cdn.example.invalid/1440.mp4",
+    "expected": "https://cdn.example.invalid/1440.mp4",
+    "meets_requirement": true
+  },
+  {
+    "check": "no_audio_track_is_error",
+    "observed": "error",
+    "expected": "error",
+    "meets_requirement": true
+  },
+  {
+    "check": "mute_has_distinct_processing",
+    "observed": true,
+    "expected": true,
+    "meets_requirement": true
+  },
+  {
+    "check": "real_ytdlp_schema_audio_not_webpage",
+    "observed": false,
+    "expected": false,
+    "meets_requirement": true
+  },
+  {
+    "check": "dash_uses_merge_download_path",
+    "observed": true,
+    "expected": true,
+    "meets_requirement": true
+  },
+  {
+    "check": "dns_failure_denied",
+    "observed": false,
+    "expected": false,
+    "meets_requirement": true
+  },
+  {
+    "check": "private_redirect_response_rejected",
+    "observed": 403,
+    "expected": 403,
+    "meets_requirement": true
+  },
+  {
+    "check": "automatic_redirects_disabled",
+    "observed": false,
+    "expected": false,
+    "meets_requirement": true
+  },
+  {
+    "check": "mp3_content_type_after_conversion",
+    "observed": "audio/mpeg",
+    "expected": "audio/mpeg",
+    "meets_requirement": true
+  },
+  {
+    "check": "prepare_rejects_private_target_before_downloader",
+    "observed": [],
+    "expected": [],
+    "meets_requirement": true
+  },
+  {
+    "check": "cleaner_preserves_active_fragment",
+    "observed": true,
+    "expected": true,
+    "meets_requirement": true
+  },
+  {
+    "check": "quota_preserves_active_fragment",
+    "observed": true,
+    "expected": true,
+    "meets_requirement": true
+  }
+]

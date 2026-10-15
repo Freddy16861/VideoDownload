@@ -1,0 +1,146 @@
+[
+  {
+    "url": "https://www.kuaishou.com/short-video/3xmfsym3xtk53ek",
+    "addresses": [
+      "103.102.202.106",
+      "103.107.217.26",
+      "103.102.202.144",
+      "103.102.202.125"
+    ],
+    "status": 200,
+    "final_url": "https://www.kuaishou.com/short-video/3xmfsym3xtk53ek",
+    "bytes": 75608,
+    "content_type": "text/html; charset=utf-8",
+    "cookies": [
+      "kpf",
+      "kpn",
+      "clientid",
+      "did"
+    ],
+    "elapsed": 1.67
+  },
+  {
+    "url": "https://www.kuaishou.com/",
+    "addresses": [
+      "103.102.202.106",
+      "103.107.217.26",
+      "103.102.202.144",
+      "103.102.202.125"
+    ],
+    "error": "Failed to perform, curl: (28) Connection timed out after 12004 milliseconds. See https://curl.se/libcurl/c/libcurl-errors.html first for more details.",
+    "elapsed": 12.05
+  },
+  {
+    "url": "https://v.kuaishou.com/",
+    "addresses": [
+      "124.156.126.37"
+    ],
+    "error": "下载链接出现循环重定向",
+    "elapsed": 0.72
+  },
+  {
+    "url": "https://www.chenzhongtech.com/",
+    "addresses": [
+      "103.102.202.84",
+      "103.102.202.72"
+    ],
+    "status": 200,
+    "final_url": "https://www.chenzhongtech.com/",
+    "bytes": 5011,
+    "content_type": "text/html",
+    "cookies": [],
+    "elapsed": 1.14
+  },
+  {
+    "url": "http://xhslink.com/o/2oxCz0RTXcA",
+    "addresses": [
+      "106.54.99.69",
+      "118.195.253.242"
+    ],
+    "status": 200,
+    "final_url": "https://www.xiaohongshu.com/404?source=/404/sec_SfPhzBzP?redirectPath=https%3A%2F%2Fwww.xiaohongshu.com%2Fdiscovery%2Fitem%2F69b8d6f7000000001d01d259%3Fapp_platform%3Dios%26app_version%3D9.20%26share_from_user_hidden%3Dtrue%26xsec_source%3Dapp_share%26type%3Dvideo%26xsec_token%3DCBodhMohFbP4KrrAooJJ4mVAYmKNRw0PGcFlvW367O0M8%3D%26author_share%3D1%26xhsshare%3DCopyLink%26shareRedId%3DODs1NEQ7ST02NzUyOTgwNjY3OTdFOEc_%26apptime%3D1773721429%26share_id%3D8e179bd716a2416f804e8931cdaece13&error_code=300031&error_msg=Sorry%2C%20This%20Page%20Isn%27t%20Available%20Right%20Now.&uuid=77c3572a-005f-4d39-8122-caba3ad0a08a&verifyMsg=",
+    "bytes": 97107,
+    "content_type": "text/html; charset=utf-8",
+    "cookies": [
+      "acw_tc",
+      "abRequestId"
+    ],
+    "elapsed": 4.09
+  },
+  {
+    "url": "http://xhslink.com/o/8t08X6dROt5",
+    "addresses": [
+      "106.54.99.69",
+      "118.195.253.242"
+    ],
+    "status": 200,
+    "final_url": "https://www.xiaohongshu.com/404?source=/404/sec_qJKRhClJ?redirectPath=https%3A%2F%2Fwww.xiaohongshu.com%2Fdiscovery%2Fitem%2F69a8ebbc0000000022022d4b%3Fapp_platform%3Dios%26app_version%3D9.20%26share_from_user_hidden%3Dtrue%26xsec_source%3Dapp_share%26type%3Dvideo%26xsec_token%3DCBJaPeimc005GTfa6mSaPxGIAOfBmLIblgODaD2ON7i0M%3D%26author_share%3D1%26xhsshare%3DCopyLink%26shareRedId%3DODs1NEQ7ST02NzUyOTgwNjY3OTdFOEc_%26apptime%3D1773114325%26share_id%3Dc8d4e071dfc942a7b75cb22baa6e573c&error_code=300031&error_msg=Sorry%2C%20This%20Page%20Isn%27t%20Available%20Right%20Now.&uuid=89b55b4e-c246-4e0d-a4ce-31aa7d45c618&verifyMsg=",
+    "bytes": 97107,
+    "content_type": "text/html; charset=utf-8",
+    "cookies": [
+      "acw_tc",
+      "abRequestId"
+    ],
+    "elapsed": 2.91
+  },
+  {
+    "url": "http://xhslink.com/o/5EY4JTCKXTr",
+    "addresses": [
+      "106.54.99.69",
+      "118.195.253.242"
+    ],
+    "status": 200,
+    "final_url": "https://www.xiaohongshu.com/404?source=/404/sec_sfSiBIQt?redirectPath=https%3A%2F%2Fwww.xiaohongshu.com%2Fdiscovery%2Fitem%2F69db56b20000000023010cd5%3Fapp_platform%3Dandroid%26ignoreEngage%3Dtrue%26app_version%3D9.41.0%26share_from_user_hidden%3Dtrue%26xsec_source%3Dapp_share%26type%3Dnormal%26xsec_token%3DCBnaa4H1shqSZoRhpCPVL5lwnsNn6iN3A_ih_s7OMHLMk%3D%26author_share%3D1%26xhsshare%3DCopyLink%26shareRedId%3DN0hIMzxHSk4-SDk3QT0wNjY0O0xKRjg6%26apptime%3D1785917521%26share_id%3Dd7615bbe115a4d7886843ebe20510403%26share_channel%3Dcopy_link&error_code=300031&error_msg=Sorry%2C%20This%20Page%20Isn%27t%20Available%20Right%20Now.&uuid=d4926ca3-36c7-4c7d-95ef-0338ad3aa664&verifyMsg=",
+    "bytes": 97107,
+    "content_type": "text/html; charset=utf-8",
+    "cookies": [
+      "acw_tc",
+      "abRequestId"
+    ],
+    "elapsed": 2.94
+  },
+  {
+    "url": "https://www.iesdouyin.com/share/video/7604129988555574538/",
+    "addresses": [
+      "155.102.39.14",
+      "155.102.39.11",
+      "155.102.39.18",
+      "155.102.39.16",
+      "155.102.39.12",
+      "155.102.39.15",
+      "155.102.39.17",
+      "155.102.39.13"
+    ],
+    "status": 200,
+    "final_url": "https://www.douyin.com/video/7604129988555574538?previous_page=app_code_link",
+    "bytes": 72914,
+    "content_type": "text/html",
+    "cookies": [
+      "__ac_nonce"
+    ],
+    "elapsed": 1.06
+  },
+  {
+    "url": "https://www.douyin.com/video/7604129988555574538",
+    "addresses": [
+      "2404:2280:1e2:0:3::62",
+      "2404:2280:1e2:0:3::63",
+      "155.102.39.17",
+      "155.102.39.18",
+      "155.102.39.15",
+      "155.102.39.13",
+      "155.102.39.14",
+      "155.102.39.11",
+      "155.102.39.16",
+      "155.102.39.12"
+    ],
+    "status": 200,
+    "final_url": "https://www.douyin.com/video/7604129988555574538",
+    "bytes": 72914,
+    "content_type": "text/html",
+    "cookies": [
+      "__ac_nonce"
+    ],
+    "elapsed": 0.38
+  }
+]

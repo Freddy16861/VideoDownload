@@ -1,0 +1,44 @@
+[
+  {
+    "check": "mp3_payload_codec",
+    "observed": "mp3",
+    "expected": "mp3",
+    "passed": true
+  },
+  {
+    "check": "mp3_payload_matches_header",
+    "observed": true,
+    "expected": true,
+    "passed": true
+  },
+  {
+    "check": "mute_output_audio_track_count",
+    "observed": 0,
+    "expected": 0,
+    "passed": true
+  },
+  {
+    "check": "parse_rejects_private_before_extractor",
+    "observed": [],
+    "expected": [],
+    "passed": true
+  },
+  {
+    "check": "public_redirect_download_status",
+    "observed": 200,
+    "expected": 200,
+    "passed": true
+  },
+  {
+    "check": "cleaner_preserves_pending_file_response",
+    "observed": true,
+    "expected": true,
+    "passed": true
+  },
+  {
+    "check": "delayed_cleanup_preserves_active_replacement",
+    "observed": true,
+    "expected": true,
+    "passed": true
+  }
+]

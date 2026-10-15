@@ -1,0 +1,444 @@
+import asyncio
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from contextlib import contextmanager
+from pathlib import Path
+from starlette.responses import FileResponse
+from app.config import BASE_DIR, COOKIE_FILES, DEFAULT_UA
+from app.services.safe_http import SecureYoutubeDL
+
+TEMP_DIR = BASE_DIR / 'temp_downloads'
+TEMP_DIR.mkdir(exist_ok=True)
+MAX_BYTES = int(os.getenv('MAX_DOWNLOAD_BYTES', str(512 * 1024 * 1024)))
+MAX_DISK_BYTES = int(os.getenv('MAX_TEMP_BYTES', str(2 * 1024 * 1024 * 1024)))
+MAX_SECONDS = 600
+_inflight_tasks = {}
+_inflight_lock = asyncio.Lock()
+_state_lock = threading.RLock()
+_active_file_leases = {}
+_last_access = {}
+_active_prefixes = set()
+_cache = {}
+_slots = threading.BoundedSemaphore(2)
+_cleaner_stop = threading.Event()
+_cleaner = None
+_workers = set()
+_storage_reservations = {}
+_worker_paths = {}
+_cancelled_keys = set()
+
+def reserve_storage(prefix, amount):
+    with _state_lock:
+        occupied = 0
+        for p in TEMP_DIR.rglob('*'):
+            if p.is_file() and not any(k in str(p) for k in _storage_reservations):
+                occupied += p.stat().st_size
+        if occupied + sum(_storage_reservations.values()) + amount > MAX_DISK_BYTES:
+            raise RuntimeError('临时存储预算不足，请稍后重试')
+        _storage_reservations[prefix] = amount
+
+def release_storage(prefix):
+    with _state_lock:
+        _storage_reservations.pop(prefix, None)
+
+@contextmanager
+def storage_budget(prefix, amount):
+    reserve_storage(prefix, amount)
+    try:
+        yield
+    finally:
+        release_storage(prefix)
+
+def _terminate_worker(proc):
+    if proc.poll() is not None:
+        return
+    if os.name == 'nt':
+        # This PID was created and recorded by this service, never discovered
+        # from a port or another application's process list.
+        subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    else:
+        import signal
+        os.killpg(proc.pid, signal.SIGKILL)
+    proc.wait(timeout=10)
+
+def stop_downloads():
+    with _state_lock:
+        workers = list(_workers)
+    for proc in workers:
+        try:
+            _terminate_worker(proc)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+def cancel_download(key):
+    with _state_lock:
+        _cancelled_keys.add(key)
+        workers = [p for p in _workers if getattr(p,'orbit_key',None) == key]
+    for proc in workers:
+        _terminate_worker(proc)
+
+def download_progress(key):
+    with _state_lock:
+        prefix = _worker_paths.get(key)
+    if prefix:
+        try:
+            return json.loads((TEMP_DIR/(prefix+'.progress.json')).read_text(encoding='utf-8'))
+        except (OSError,ValueError):
+            pass
+    return {'phase':'waiting','downloaded_bytes':0}
+
+def _run_worker(url, output_path, quality, is_audio, platform, muted):
+    log_path = TEMP_DIR / (Path(output_path).stem + '.worker.log')
+    proc = None
+    success = False
+    worker_key = Path(output_path).stem.split('_')[0]
+    try:
+        with _state_lock:
+            if worker_key in _cancelled_keys:
+                raise RuntimeError('下载已取消')
+        reserve_storage(Path(output_path).stem, 3 * MAX_BYTES)
+        with log_path.open('wb') as log:
+            proc = subprocess.Popen([sys.executable, '-m', 'app.services.worker'],
+                cwd=str(BASE_DIR), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
+                start_new_session=os.name != 'nt',
+                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0)
+            with _state_lock:
+                proc.orbit_key = Path(output_path).stem.split('_')[0]
+                _workers.add(proc)
+                _active_prefixes.add(Path(output_path).stem)
+                _worker_paths[proc.orbit_key] = Path(output_path).stem
+                cancelled = worker_key in _cancelled_keys
+            if cancelled:
+                _terminate_worker(proc)
+                raise RuntimeError('下载已取消')
+            payload = json.dumps(dict(url=url, output_path=output_path, quality=quality,
+                                      is_audio=is_audio, platform=platform, muted=muted)).encode()
+            try:
+                stdout, _ = proc.communicate(payload, timeout=MAX_SECONDS)
+            except subprocess.TimeoutExpired:
+                _terminate_worker(proc)
+                raise RuntimeError('下载或转码超过时间限制')
+            if proc.returncode:
+                with log_path.open('rb') as error_log:
+                    error_log.seek(0,2)
+                    error_log.seek(max(0,error_log.tell()-4096))
+                    detail=error_log.read().decode('utf-8',errors='replace')[-1200:]
+                raise RuntimeError(detail.strip() or '下载任务失败')
+            result = Path(json.loads(stdout)['path']).resolve()
+            if result.parent != TEMP_DIR.resolve() or not result.is_file():
+                raise RuntimeError('下载任务未生成有效结果')
+            success = True
+            return str(result)
+    finally:
+        if proc is not None:
+            if proc.poll() is None:
+                _terminate_worker(proc)
+            with _state_lock:
+                _workers.discard(proc)
+                _active_prefixes.discard(Path(output_path).stem)
+                _worker_paths.pop(getattr(proc,'orbit_key',''),None)
+        log_path.unlink(missing_ok=True)
+        (TEMP_DIR/(Path(output_path).stem+'.progress.json')).unlink(missing_ok=True)
+        (TEMP_DIR/(Path(output_path).stem+'.progress.tmp')).unlink(missing_ok=True)
+        release_storage(Path(output_path).stem)
+        if not success:
+            for partial in TEMP_DIR.glob(Path(output_path).stem+'*'):
+                if partial.is_file():
+                    try:partial.unlink(missing_ok=True)
+                    except OSError:pass
+
+def acquire_file_lease(path_or_name, lease_duration=None):
+    name = Path(path_or_name).name
+    with _state_lock:
+        _active_file_leases[name] = _active_file_leases.get(name, 0) + 1
+
+def release_file_lease(path_or_name):
+    name = Path(path_or_name).name
+    with _state_lock:
+        count = _active_file_leases.get(name, 0)
+        if count <= 1:
+            _active_file_leases.pop(name, None)
+        else:
+            _active_file_leases[name] = count - 1
+
+def is_file_active(path):
+    with _state_lock:
+        return bool(_active_file_leases.get(path.name, 0)) or any(prefix in path.name for prefix in _active_prefixes)
+
+def generation(path):
+    s = Path(path).stat()
+    return (s.st_ino, s.st_mtime_ns, s.st_size)
+
+def cleanup_file(path, expected_mtime=None, expected_generation=None):
+    with _state_lock:
+        p = Path(path)
+        if not p.exists() or is_file_active(p):
+            return False
+        if expected_generation is not None and generation(p) != expected_generation:
+            return False
+        if expected_mtime is not None and p.stat().st_mtime != expected_mtime:
+            return False
+        p.unlink(missing_ok=True)
+        return True
+
+class ManagedFileResponse(FileResponse):
+    """A counted reader lives until ASGI send finishes or disconnects."""
+    def __init__(self, path, **kwargs):
+        self._leased_path = Path(path)
+        acquire_file_lease(self._leased_path)
+        try:
+            super().__init__(str(path), **kwargs)
+        except BaseException:
+            release_file_lease(self._leased_path)
+            raise
+
+    async def __call__(self, scope, receive, send):
+        try:
+            return await super().__call__(scope, receive, send)
+        finally:
+            # Preserve mtime/ETag for If-Range; track access independently.
+            with _state_lock:
+                _last_access[self._leased_path.name]=time.time()
+            release_file_lease(self._leased_path)
+
+def purge_expired_temp_files(max_age_seconds=600, max_dir_size_mb=None):
+    limit = max_dir_size_mb * 1024 * 1024 if max_dir_size_mb is not None else MAX_DISK_BYTES
+    with _state_lock:
+        files = []
+        for p in TEMP_DIR.iterdir():
+            if not p.is_file():
+                continue
+            try:
+                s = p.stat()
+                age_limit = 300 if p.suffix in ('.part', '.ytdl') else max_age_seconds
+                if time.time() - max(s.st_mtime,_last_access.get(p.name,0)) > age_limit and not is_file_active(p):
+                    cleanup_file(p, expected_generation=generation(p))
+                else:
+                    files.append((p, s.st_mtime, s.st_size))
+            except OSError:
+                pass
+        for key,path in list(_cache.items()):
+            if not Path(path).exists():
+                _cache.pop(key,None)
+        for name in list(_last_access):
+            if not (TEMP_DIR/name).exists():
+                _last_access.pop(name,None)
+        total = sum(size for _, _, size in files)
+        for p, _, size in sorted(files, key=lambda item: item[1]):
+            if total <= limit:
+                break
+            try:
+                if cleanup_file(p, expected_generation=generation(p)):
+                    total -= size
+            except OSError:
+                pass
+
+def start_temp_cleaner():
+    global _cleaner
+    if _cleaner and _cleaner.is_alive():
+        return
+    _cleaner_stop.clear()
+    def run():
+        while not _cleaner_stop.wait(30):
+            purge_expired_temp_files()
+    _cleaner = threading.Thread(target=run, daemon=True, name='orbit-cleaner')
+    _cleaner.start()
+
+def stop_temp_cleaner():
+    _cleaner_stop.set()
+
+def sanitize_filename(name):
+    return re.sub(r'[\x00-\x1f\\/*?:"<>|]', '', name).strip()[:80] or 'video'
+
+def _get_cache_key(url, quality, is_audio, muted=False, platform='generic'):
+    return hashlib.sha256(f'{url}|{quality}|{is_audio}|{muted}|{platform}'.encode()).hexdigest()[:24]
+
+def _probe(path, audio=False, muted=False, expected_duration=None, max_resolution=None):
+    result = subprocess.run(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe,crypto,data', '-show_streams', '-show_format', '-of', 'json', str(path)], capture_output=True, text=True, timeout=20)
+    if result.returncode:
+        raise RuntimeError('媒体文件不完整或格式无效')
+    details=json.loads(result.stdout)
+    tracks = details.get('streams', [])
+    if audio:
+        if not any(t.get('codec_name') == 'mp3' for t in tracks):
+            raise RuntimeError('未生成正确的 MP3 音频')
+    elif not any(t.get('codec_type') == 'video' for t in tracks):
+        raise RuntimeError('输出文件不含视频轨')
+    if muted and any(t.get('codec_type') == 'audio' for t in tracks):
+        raise RuntimeError('静音处理未完成')
+    if max_resolution:
+        video=next((t for t in tracks if t.get('codec_type')=='video'),{})
+        if min(video.get('width') or 0,video.get('height') or 0)>max_resolution:
+            raise RuntimeError('实际视频超过所选画质上限，请选择源文件实际支持的画质')
+    if expected_duration:
+        duration=float(details.get('format',{}).get('duration') or 0)
+        if duration < float(expected_duration)-max(2,float(expected_duration)*0.02):
+            raise RuntimeError('媒体时长明显不足，下载可能不完整')
+
+def select_video(ctx, height, muted=False):
+    """Compare landscape and portrait together, rather than fallback order."""
+    options=[]
+    for index,f in enumerate(ctx.get('formats') or []):
+        if not f.get('url') or f.get('vcodec')=='none' or f.get('ext') in ('mhtml','storyboard'):
+            continue
+        w,h=f.get('width') or 0,f.get('height') or 0
+        resolution=min(w,h) if w and h else w or h
+        if resolution>height or (not resolution and f.get('format_id')=='hd' and height<720):
+            continue
+        if not resolution and f.get('ext') not in ('mp4','webm','mkv','mov'):
+            continue
+        options.append((resolution,index,f))
+    if not options:
+        raise RuntimeError('源视频没有所选画质，请选择实际列出的画质')
+    v=max(options,key=lambda item:(item[0],item[1]))[2]
+    audio=next((f for f in reversed(ctx.get('formats') or []) if f.get('vcodec')=='none' and f.get('url')),None)
+    if not muted and v.get('acodec')=='none' and audio:
+        yield {**v,'format_id':str(v['format_id'])+'+'+str(audio['format_id']),
+               'requested_formats':[v,audio],'ext':'mp4',
+               'protocol':v.get('protocol','https')+'+'+audio.get('protocol','https'),
+               'acodec':audio.get('acodec')}
+    else:
+        yield v
+
+def _sync_download(url, output_path, quality='1080', is_audio=False, platform='generic', muted=False, cancel=None):
+    started = time.monotonic()
+    last_progress = [0.0]
+    def report(phase, **details):
+        temporary=TEMP_DIR/(Path(output_path).stem+'.progress.tmp')
+        final=TEMP_DIR/(Path(output_path).stem+'.progress.json')
+        try:
+            temporary.write_text(json.dumps({'phase':phase,**details}),encoding='utf-8')
+            os.replace(temporary,final)
+        except PermissionError:
+            # Windows can briefly hold the snapshot open during UI polling.
+            # Progress is best effort; the next update must not abort media.
+            pass
+    def progress(data):
+        if cancel and cancel.is_set():
+            raise RuntimeError('下载已取消')
+        if time.monotonic() - started > MAX_SECONDS:
+            raise RuntimeError('下载超过时间限制')
+        if (data.get('downloaded_bytes') or 0) > MAX_BYTES or (data.get('total_bytes') or 0) > MAX_BYTES:
+            raise RuntimeError('文件超过大小限制')
+        files = [p for p in TEMP_DIR.rglob('*') if p.is_file()]
+        if sum(p.stat().st_size for p in files if p.exists()) > MAX_DISK_BYTES:
+            raise RuntimeError('临时存储已满，请稍后重试')
+        if time.monotonic()-last_progress[0]>0.25 or data.get('status')=='finished':
+            total=data.get('total_bytes') or data.get('total_bytes_estimate')
+            done=data.get('downloaded_bytes') or 0
+            report('processing' if data.get('status')=='finished' else 'downloading',downloaded_bytes=done,total_bytes=total,
+                   percentage=round(min(100,done/total*100),1) if total else None)
+            last_progress[0]=time.monotonic()
+    opts = dict(quiet=True, no_warnings=True, noprogress=True, outtmpl=output_path, noplaylist=True,
+                retries=3, fragment_retries=3, socket_timeout=15, concurrent_fragment_downloads=1,
+                progress_hooks=[progress], max_filesize=MAX_BYTES, hls_prefer_native=True,
+                proxy='', cachedir=False, js_runtimes={'node':{}}, compat_opts={'no-direct-merge'},
+                http_headers={'User-Agent':DEFAULT_UA},
+                format_sort=['res','vcodec:avc','acodec:aac','br'],
+                postprocessor_args={'ffmpeg_i':['-protocol_whitelist','file,pipe,crypto,data']})
+    opts['orbit_platform']=platform
+    if platform == 'bilibili':
+        opts['http_headers']['Referer'] = 'https://www.bilibili.com/'
+    cookie = COOKIE_FILES.get(platform)
+    if cookie and cookie.exists():
+        opts['cookiefile'] = str(cookie)
+    h = 4320 if quality == 'max' else int(quality) if str(quality).isdigit() else 1080
+    if not is_audio and quality != 'max' and not str(quality).isdigit():
+        raise RuntimeError('不支持的画质，请选择实际列出的画质')
+    if not is_audio and not 144 <= h <= 4320:
+        raise RuntimeError('不支持的画质范围，请选择 144P 至 4320P')
+    if is_audio:
+        opts.update(format='bestaudio/best', postprocessors=[{'key':'FFmpegExtractAudio','preferredcodec':'mp3','preferredquality':'192'}])
+    elif muted:
+        opts.update(format=lambda ctx:select_video(ctx,h,True), merge_output_format='mp4')
+    else:
+        opts.update(format=lambda ctx:select_video(ctx,h), merge_output_format='mp4')
+    prefix = Path(output_path).stem
+    with _state_lock:
+        _active_prefixes.add(prefix)
+    try:
+        with SecureYoutubeDL(opts) as ydl:
+            if platform in ('douyin','kuaishou','xiaohongshu'):
+                from app.extractors.domestic_media import media_info
+                info=media_info(url,platform)
+            else:
+                info=ydl.extract_info(url,download=False)
+            if not info or info.get('_type') in ('playlist','multi_video'):
+                raise RuntimeError('请下载单个媒体项目；图集请逐项保存')
+            ydl.process_ie_result(info,download=True)
+        progress({})
+        candidates = [p for p in TEMP_DIR.glob(prefix + '.*') if p.suffix.lower() in ('.mp4','.mp3','.m4a','.webm','.mkv') and p.stat().st_size]
+        preferred = next((p for p in candidates if p.suffix == ('.mp3' if is_audio else '.mp4')), None)
+        path = preferred or (candidates[0] if candidates else None)
+        if path is None:
+            raise RuntimeError('未生成完整媒体文件')
+        if not is_audio and (path.suffix != '.mp4' or muted):
+            final = TEMP_DIR / (prefix + '_final.mp4')
+            cmd = ['ffmpeg','-v','error','-y','-protocol_whitelist','file,pipe,crypto,data','-i',str(path),'-map','0:v:0','-c:v','copy']
+            cmd += ['-an'] if muted else ['-map','0:a?','-c:a','copy']
+            cmd += ['-movflags','+faststart',str(final)]
+            with (TEMP_DIR / (prefix + '.log')).open('wb') as log:
+                ret = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=log, timeout=180)
+            if ret.returncode:
+                raise RuntimeError('视频封装失败')
+            path = final
+        report('validating')
+        _probe(path, audio=is_audio, muted=muted, expected_duration=info.get('duration'),max_resolution=None if is_audio else h)
+        if path.stat().st_size > MAX_BYTES:
+            raise RuntimeError('合并文件超过大小限制')
+        return str(path)
+    except BaseException:
+        for p in TEMP_DIR.glob(prefix + '.*'):
+            if not p.name.endswith('.worker.log'):
+                try:p.unlink(missing_ok=True)
+                except OSError:pass
+        for p in TEMP_DIR.glob(prefix + '_final.*'):
+            p.unlink(missing_ok=True)
+        raise
+    finally:
+        with _state_lock:
+            _active_prefixes.discard(prefix)
+
+async def prepare_download(url, title, quality='1080', is_audio=False, platform='generic', muted=False):
+    key = _get_cache_key(url, quality, is_audio, muted, platform)
+    with _state_lock:
+        cached = _cache.get(key)
+        if cached and Path(cached).exists() and time.time() - max(Path(cached).stat().st_mtime,_last_access.get(Path(cached).name,0)) < 600:
+            return cached
+    async with _inflight_lock:
+        if key in _inflight_tasks:
+            task = _inflight_tasks[key]
+        else:
+            if not _slots.acquire(blocking=False):
+                raise RuntimeError('下载任务繁忙，请稍后重试')
+            # A generation has a unique path. Old readers/deletions cannot
+            # affect a new download of the same URL.
+            output = TEMP_DIR / f'{key}_{uuid.uuid4().hex}.%(ext)s'
+            with _state_lock:
+                _cancelled_keys.discard(key)
+            cancel = threading.Event()
+            async def job():
+                try:
+                    result = await asyncio.to_thread(_run_worker, url, str(output), quality, is_audio, platform, muted)
+                    with _state_lock:
+                        _cache[key] = result
+                    return result
+                finally:
+                    _slots.release()
+                    _inflight_tasks.pop(key, None)
+                    with _state_lock:
+                        _cancelled_keys.discard(key)
+            task = asyncio.create_task(job())
+            # Observe shared-task errors even if every caller disconnected.
+            task.add_done_callback(lambda done:done.exception() if not done.cancelled() else None)
+            _inflight_tasks[key] = task
+    # One disconnected caller must not cancel a shared download.
+    return await asyncio.shield(task)

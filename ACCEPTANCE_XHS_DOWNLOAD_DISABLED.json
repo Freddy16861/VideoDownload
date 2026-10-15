@@ -1,0 +1,29 @@
+{
+  "platform": "xiaohongshu",
+  "note_id": "6abcc7300000000018029cc9",
+  "download_disabled_reported_by": "user",
+  "cookie_used": false,
+  "passed": true,
+  "title": "Opus5.5的28种风格视频模板提示词，供参考",
+  "author": "Bark酷酷",
+  "bytes": 32739947,
+  "sha256": "c70ad1410e834d8aff0e0b1629932de7ebb88e47d6185576530872200b8d22bf",
+  "duration": "282.006349",
+  "streams": [
+    {
+      "codec_type": "audio",
+      "codec_name": "aac",
+      "width": null,
+      "height": null
+    },
+    {
+      "codec_type": "video",
+      "codec_name": "h264",
+      "width": 1280,
+      "height": 720
+    }
+  ],
+  "full_decode_ok": true,
+  "file": "D:\\VideoDownload\\validation_http\\xhs-6abcc7300000000018029cc9.mp4",
+  "url": "https://www.xiaohongshu.com/explore/6abcc7300000000018029cc9?app_platform=ios&app_version=9.49.1&share_from_user_hidden=true&xsec_source=app_share&type=video&xsec_token=REDACTED&author_share=1&xhsshare=WeixinSession&shareRedId=REDACTED&apptime=1791723051&share_id=13b82a6a7dcd4cf1b3a5ccb76ba82976&track_code=2E1xybqq0WQ"
+}

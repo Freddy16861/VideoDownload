@@ -1,0 +1,25 @@
+{
+  "platform": "xiaohongshu",
+  "scope": "one public video, no cookie; albums and LivePhoto unverified",
+  "passed": true,
+  "url": "https://www.xiaohongshu.com/discovery/item/6a8fbccc000000002a03825a?source=webshare&xhsshare=pc_web&xsec_token=REDACTED&xsec_source=pc_share",
+  "title": "独立游戏进度更新。",
+  "bytes": 18408426,
+  "duration": "91.417143",
+  "streams": [
+    {
+      "codec_type": "video",
+      "codec_name": "h264",
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "codec_type": "audio",
+      "codec_name": "aac",
+      "width": null,
+      "height": null
+    }
+  ],
+  "compat_status": "tunnel",
+  "file": "D:\\VideoDownload\\validation_http\\xhs-video-verified.mp4"
+}

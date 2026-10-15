@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Freddeazy · 保存你喜欢的视频</title><link rel="stylesheet" href="/style.css">
+<script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('freddeazy.preferences')||'{}').theme||'auto'}catch{}</script>
+</head>
+<body>
+<div class="shell">
+<header><a class="brand" href="/" aria-label="Freddeazy 首页"><span class="brand-mark">f.</span> freddeazy<span class="local-tag">本地</span></a><div class="header-actions"><span id="serviceStatus" class="service-status">连接中</span><button id="themeButton" class="icon-button" aria-label="切换主题">◐</button><button id="settingsButton" class="quiet-button" aria-expanded="false" aria-controls="settingsPanel">偏好设置</button></div></header>
+<main>
+<section class="intro"><span class="eyebrow">KEEP WHAT INSPIRES YOU</span><h1>好视频，<br>留在你的收藏里。</h1><p>粘贴分享链接，选择视频或音频，然后保存。</p></section>
+<section class="workspace" aria-label="下载工作区">
+<div class="composer card">
+<div class="composer-top"><span id="platformName">自动识别平台</span><span class="shortcut">Ctrl / ⌘ + Enter</span></div>
+<label class="sr-only" for="urlInput">视频链接或分享文字</label><textarea id="urlInput" rows="3" placeholder="粘贴链接或整段分享文字…
+多个链接可以分行粘贴。" spellcheck="false"></textarea>
+<div class="input-tools"><span id="inputCount">支持完整分享链接</span><div><button id="btnClear" class="text-button">清空</button><button id="btnPaste" class="text-button">粘贴链接 ↗</button></div></div>
+<div class="download-options"><fieldset class="mode-switch"><legend class="sr-only">下载内容</legend><label><input type="radio" name="mode" value="video" checked><span>视频</span></label><label><input type="radio" name="mode" value="audio"><span>仅音频</span></label><label><input type="radio" name="mode" value="mute"><span>静音视频</span></label></fieldset><label class="quality-label">画质上限 <select id="quality"><option value="max">最高可用</option><option value="2160">2160P</option><option value="1080" selected>1080P</option><option value="720">720P</option><option value="480">480P</option><option value="360">360P</option></select></label></div>
+<button id="btnSubmit" class="primary-button wide">解析链接 <span>→</span></button><p class="small-note">以平台实际提供的画质为准，不会将低清视频放大。</p>
+</div>
+<aside id="settingsPanel" class="settings-panel card" hidden><div class="section-heading"><h2>按你的习惯保存</h2><button id="closeSettings" class="icon-button" aria-label="关闭偏好设置">×</button></div><label class="setting-row"><span>完成后自动保存<small>也可以在任务列表手动保存</small></span><input id="autoSave" type="checkbox" checked></label><label class="setting-row"><span>粘贴后自动解析<small>仅在点击“粘贴链接”时触发</small></span><input id="autoParse" type="checkbox"></label><label class="setting-row"><span>文件命名</span><select id="filenameStyle"><option value="title">视频标题</option><option value="platform">平台 + 标题</option><option value="date">日期 + 标题</option></select></label><label class="setting-row"><span>界面主题</span><select id="theme"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label><button id="resetSettings" class="text-button">恢复默认偏好</button><p class="small-note">偏好保存在此浏览器，任务列表仅保留在当前页面。</p></aside>
+</section>
+<div id="errorCard" class="error-card" role="alert" hidden><span id="errorMsg"></span><button id="retryParse" class="text-button">重试</button></div>
+<section id="resultCard" class="result-card card" hidden aria-label="解析结果"><div class="result-media"><img id="mediaCover" alt="视频封面"><span id="mediaDuration" class="duration-badge"></span></div><div class="result-details"><div class="result-meta"><span id="resultPlatform"></span><span id="resultAuthor"></span></div><h2 id="mediaTitle"></h2><div id="formatPills" class="format-pills" aria-label="可用格式"></div><p id="qualityHint" class="small-note"></p><label class="filename-label" for="filename">文件名 <input id="filename" maxlength="180" autocomplete="off"></label><div class="result-actions"><button id="btnDownload" class="primary-button">加入下载队列 ↓</button><button id="btnCopyLink" class="quiet-button">复制分享链接</button></div><div id="gallerySection" hidden><p class="small-note">图片可单独保存</p><div id="galleryGrid" class="gallery-grid"></div></div></div></section>
+<section class="queue-section" aria-label="下载任务"><div class="section-heading"><h2>下载任务 <span id="queueCount" class="count">0</span></h2><button id="clearFinished" class="text-button">清除已结束</button></div><div id="queueEmpty" class="empty-state"><span class="empty-icon">↓</span><div><strong>准备好，就开始保存。</strong><p>下载进度、取消和保存操作会显示在这里。</p></div></div><div id="queueList" aria-live="polite" aria-relevant="additions"></div></section>
+<section class="platforms"><span>常用平台</span><div>YouTube <i>·</i> B站 <i>·</i> 抖音 <i>·</i> 小红书 <i>·</i> X <i>·</i> Instagram <i>·</i> 快手</div></section>
+</main><footer><span>Freddeazy</span><span>保存灵感，继续创作。</span></footer>
+</div><div id="toast" class="toast" role="status" hidden></div><script src="/app.js"></script>
+</body></html>

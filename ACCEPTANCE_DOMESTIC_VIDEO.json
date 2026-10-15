@@ -1,0 +1,125 @@
+[
+  {
+    "check": "health",
+    "passed": true
+  },
+  {
+    "check": "frontend_served",
+    "passed": true
+  },
+  {
+    "check": "douyin_full_http_download",
+    "passed": true,
+    "bytes": 12969859,
+    "phases": [
+      "downloading",
+      "ready",
+      "waiting"
+    ],
+    "tracks": [
+      {
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "width": null,
+        "height": null
+      },
+      {
+        "codec_type": "video",
+        "codec_name": "hevc",
+        "width": 720,
+        "height": 1280
+      }
+    ]
+  },
+  {
+    "check": "douyin_frontend_video_stream",
+    "passed": true,
+    "bytes": 12969859,
+    "tracks": [
+      "audio",
+      "video"
+    ]
+  },
+  {
+    "check": "douyin_frontend_audio_stream",
+    "passed": true,
+    "bytes": 2489145,
+    "tracks": [
+      "audio"
+    ]
+  },
+  {
+    "check": "kuaishou_full_http_download",
+    "passed": true,
+    "bytes": 2440138,
+    "phases": [
+      "downloading",
+      "ready",
+      "validating",
+      "waiting"
+    ],
+    "tracks": [
+      {
+        "codec_type": "video",
+        "codec_name": "h264",
+        "width": 720,
+        "height": 1280
+      },
+      {
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "width": null,
+        "height": null
+      }
+    ]
+  },
+  {
+    "check": "kuaishou_frontend_video_stream",
+    "passed": true,
+    "bytes": 2440138,
+    "tracks": [
+      "video",
+      "audio"
+    ]
+  },
+  {
+    "check": "kuaishou_frontend_audio_stream",
+    "passed": true,
+    "bytes": 184666,
+    "tracks": [
+      "audio"
+    ]
+  },
+  {
+    "check": "douyin_audio_http_download",
+    "passed": true,
+    "bytes": 2489145,
+    "tracks": [
+      "audio"
+    ]
+  },
+  {
+    "check": "douyin_mute_http_download",
+    "passed": true,
+    "bytes": 12293865,
+    "tracks": [
+      "video"
+    ]
+  },
+  {
+    "check": "kuaishou_audio_http_download",
+    "passed": true,
+    "bytes": 184666,
+    "tracks": [
+      "audio"
+    ]
+  },
+  {
+    "check": "kuaishou_mute_http_download",
+    "passed": true,
+    "bytes": 2384468,
+    "tracks": [
+      "video"
+    ]
+  }
+]

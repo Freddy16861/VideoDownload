@@ -1,0 +1,113 @@
+[
+  {
+    "check": "health",
+    "passed": true
+  },
+  {
+    "check": "frontend_served",
+    "passed": true
+  },
+  {
+    "check": "youtube_full_http_download",
+    "passed": true,
+    "bytes": 635505,
+    "phases": [
+      "downloading",
+      "processing",
+      "ready",
+      "waiting"
+    ],
+    "tracks": [
+      {
+        "codec_type": "video",
+        "codec_name": "h264",
+        "width": 320,
+        "height": 240
+      },
+      {
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "width": null,
+        "height": null
+      }
+    ]
+  },
+  {
+    "check": "instagram_full_http_download",
+    "passed": true,
+    "bytes": 3886107,
+    "phases": [
+      "downloading",
+      "ready",
+      "validating",
+      "waiting"
+    ],
+    "tracks": [
+      {
+        "codec_type": "video",
+        "codec_name": "vp9",
+        "width": 1080,
+        "height": 1920
+      },
+      {
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "width": null,
+        "height": null
+      }
+    ]
+  },
+  {
+    "check": "twitter_full_http_download",
+    "passed": true,
+    "bytes": 539283,
+    "phases": [
+      "downloading",
+      "ready",
+      "waiting"
+    ],
+    "tracks": [
+      {
+        "codec_type": "video",
+        "codec_name": "h264",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "width": null,
+        "height": null
+      }
+    ]
+  },
+  {
+    "check": "bilibili_full_http_download",
+    "passed": true,
+    "bytes": 43223618,
+    "phases": [
+      "downloading",
+      "processing",
+      "ready",
+      "waiting"
+    ],
+    "tracks": [
+      {
+        "codec_type": "video",
+        "codec_name": "h264",
+        "width": 640,
+        "height": 360
+      },
+      {
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "width": null,
+        "height": null
+      }
+    ]
+  },
+  {
+    "check": "real_job_cancel",
+    "passed": true
+  }
+]
