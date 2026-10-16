@@ -41,13 +41,15 @@ try {
             ([IO.File]::ReadAllText($Source).Replace("`r`n", "`n") -eq [IO.File]::ReadAllText($Destination).Replace("`r`n", "`n"))) { return }
         Copy-Item -LiteralPath $Source -Destination $Destination -Force
     }
+    New-Item -ItemType Directory -Force -Path (Join-Path $ProjectRoot 'build') | Out-Null
     $NodeLicense = Join-Path (Split-Path -Parent (Get-Command node.exe).Source) "LICENSE"
     if (Test-Path -LiteralPath $NodeLicense) {
         Copy-LicenseIfChanged $NodeLicense (Join-Path $ProjectRoot "licenses\Node-LICENSE.txt")
     } else {
         $NodeVersion = (& node --version).Trim()
         if ($NodeVersion -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Unexpected Node.js version" }
-        Invoke-WebRequest -UseBasicParsing -Uri ("https://raw.githubusercontent.com/nodejs/node/" + $NodeVersion + "/LICENSE") -OutFile (Join-Path $ProjectRoot "licenses\Node-LICENSE.txt")
+        Invoke-WebRequest -UseBasicParsing -Uri ("https://raw.githubusercontent.com/nodejs/node/" + $NodeVersion + "/LICENSE") -OutFile (Join-Path $ProjectRoot "build\Node-LICENSE.txt")
+        Copy-LicenseIfChanged (Join-Path $ProjectRoot "build\Node-LICENSE.txt") (Join-Path $ProjectRoot "licenses\Node-LICENSE.txt")
     }
     & $BuildPython -c "import pathlib,shutil,sys; source=pathlib.Path(sys.base_prefix)/'LICENSE.txt'; dest=pathlib.Path('licenses')/'Python-LICENSE.txt'; shutil.copy2(source,dest) if not dest.exists() or source.read_text(encoding='utf-8')!=dest.read_text(encoding='utf-8') else None"
     if ($LASTEXITCODE -ne 0) { throw "Python runtime license collection failed" }
