@@ -46,6 +46,9 @@ try {
     }
     & $BuildPython -c "import pathlib,shutil,sys; shutil.copy2(pathlib.Path(sys.base_prefix)/'LICENSE.txt',pathlib.Path('licenses')/'Python-LICENSE.txt')"
     if ($LASTEXITCODE -ne 0) { throw "Python runtime license collection failed" }
+    New-Item -ItemType Directory -Force -Path (Join-Path $ProjectRoot 'build') | Out-Null
+    & $BuildPython -c "import json,pathlib; from app.version import build_info; pathlib.Path('build/build-info.json').write_text(json.dumps(build_info()),encoding='utf-8')"
+    if ($LASTEXITCODE -ne 0) { throw 'Build revision collection failed' }
     & $BuildPython -m PyInstaller --noconfirm --clean desktop/Freddeazy.spec
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed" }
     $Bundle = Join-Path $ProjectRoot "dist\Freddeazy"

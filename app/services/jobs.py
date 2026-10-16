@@ -6,14 +6,18 @@ from pathlib import Path
 from urllib.parse import quote
 from app.extractors.router import detect_platform
 from app.services import download_manager as dm
-from app.services.errors import classify
+from app.services.errors import classify, DownloadFailure
 
 _jobs = {}
 MAX_JOBS = 64
 
 def snapshot(job_id):
     job=_jobs[job_id]
-    output={k:v for k,v in job.items() if k not in ('task','key','created')}
+    if job['status']=='ready' and job.get('path') and not Path(job['path']).is_file():
+        failure=DownloadFailure('file_expired','transfer')
+        job.update(status='error',error=str(failure),error_info=failure.public())
+        job.pop('download_url',None)
+    output={k:v for k,v in job.items() if k not in ('task','key','created','path')}
     if job['status']=='running':
         output['progress']=dm.download_progress(job['key'])
     return output
@@ -30,12 +34,12 @@ async def create_job(url,title,quality,is_audio,muted=False):
     platform=detect_platform(url)[0]
     identifier=uuid.uuid4().hex
     key=dm._get_cache_key(url,quality,is_audio,muted,platform)
-    job={'id':identifier,'status':'running','created':time.time(),'key':key}
+    job={'id':identifier,'platform':platform,'status':'running','created':time.time(),'key':key}
     _jobs[identifier]=job
     async def run():
         try:
             path=await dm.prepare_download(url,title,quality,is_audio,platform,muted)
-            job.update(status='ready',filename=dm.sanitize_filename(title)+Path(path).suffix,
+            job.update(status='ready',path=path,filename=dm.sanitize_filename(title)+Path(path).suffix,
                        bytes=Path(path).stat().st_size,download_url='/api/file/'+Path(path).name+'?filename='+quote(dm.sanitize_filename(title)+Path(path).suffix))
         except asyncio.CancelledError:
             job['status']='cancelled'

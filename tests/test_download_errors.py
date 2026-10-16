@@ -38,3 +38,21 @@ class JobErrors(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['error_info']['code'],'rate_limited')
         self.assertNotIn('secret',json.dumps(result))
         jobs._jobs.pop(job['id'])
+
+class ProtocolTests(unittest.TestCase):
+    def test_worker_stdout_preserves_safe_category_across_process_boundary(self):
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            payload={'url':'https://public.example/v?token=secret','output_path':str(Path(folder)/'fixture.%(ext)s'),'quality':'invalid'}
+            result=subprocess.run([sys.executable,'-m','app.services.worker'],input=json.dumps(payload).encode(),capture_output=True,timeout=10)
+        self.assertEqual(result.returncode,1)
+        self.assertEqual(json.loads(result.stdout)['error']['code'],'quality_unavailable')
+        self.assertNotIn(b'secret',result.stdout)
+
+    def test_ambiguous_domestic_access_error_stays_ambiguous(self):
+        error=classify(RuntimeError('平台限制访问或分享链接已失效；可能需要 Cookie'))
+        self.assertEqual(error.code,'access_denied')
+        self.assertNotIn('已失效',str(error))

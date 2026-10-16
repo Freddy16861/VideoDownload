@@ -1,0 +1,101 @@
+[
+  {
+    "id": "bilibili-public",
+    "platform": "bilibili",
+    "url": "https://www.bilibili.com/video/BV1kX4y1k7ce",
+    "expect_audio": true,
+    "modes": [
+      "video",
+      "audio",
+      "mute"
+    ]
+  },
+  {
+    "id": "youtube-public",
+    "platform": "youtube",
+    "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+    "expect_audio": true,
+    "modes": [
+      "video",
+      "audio",
+      "mute"
+    ]
+  },
+  {
+    "id": "tiktok-public",
+    "platform": "tiktok",
+    "url": "https://www.tiktok.com/@patroxofficial/video/6742501081818877190",
+    "expect_audio": true,
+    "modes": [
+      "video",
+      "audio",
+      "mute"
+    ]
+  },
+  {
+    "id": "reddit-public",
+    "platform": "reddit",
+    "url": "https://www.reddit.com/r/aww/comments/90bu6w/heat_index_was_110_degrees_so_we_offered_him_a/",
+    "expect_audio": true,
+    "modes": [
+      "video",
+      "audio",
+      "mute"
+    ]
+  },
+  {
+    "id": "douyin-public",
+    "platform": "douyin",
+    "url": "https://www.douyin.com/video/7660097831113428275",
+    "expect_audio": true,
+    "modes": [
+      "video",
+      "audio",
+      "mute"
+    ]
+  },
+  {
+    "id": "kuaishou-public",
+    "platform": "kuaishou",
+    "url": "https://v.m.chenzhongtech.com/fw/photo/3xbr5pi8hxi4e6s",
+    "expect_audio": true,
+    "modes": [
+      "video",
+      "audio",
+      "mute"
+    ]
+  },
+  {
+    "id": "xiaohongshu-public",
+    "platform": "xiaohongshu",
+    "url": "http://xhslink.com/o/6oKW7wkJf09",
+    "expect_audio": true,
+    "modes": [
+      "video",
+      "audio",
+      "mute"
+    ]
+  },
+  {
+    "id": "instagram-public",
+    "platform": "instagram",
+    "url": "https://www.instagram.com/p/Dc1MHf5R5Tq/",
+    "expect_audio": true,
+    "modes": [
+      "video",
+      "audio",
+      "mute"
+    ]
+  },
+  {
+    "id": "twitter-public",
+    "platform": "twitter",
+    "url": "https://twitter.com/captainamerica/status/719944021058060289",
+    "expect_audio": true,
+    "modes": [
+      "video",
+      "audio",
+      "mute"
+    ]
+  }
+]

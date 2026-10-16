@@ -24,6 +24,7 @@ ERRORS = {
     'processing': ('音视频处理失败', '尝试原视频模式；再次失败时复制诊断信息', False, 502),
     'busy': ('下载任务繁忙', '等待已有任务结束后重试', True, 429),
     'file_expired': ('已准备的文件已过期', '重新下载以生成文件', True, 410),
+    'invalid_input': ('链接或下载内容不受支持', '使用单条作品的有效分享链接；图集请逐项保存图片', False, 422),
     'unknown': ('下载任务失败', '重试；再次失败时复制诊断信息', False, 500),
 }
 PHASES = {'waiting','extracting','downloading','processing','validating','transfer'}
@@ -61,6 +62,8 @@ def classify(error, phase='downloading'):
         info = getattr(item, 'exc_info', None)
         if isinstance(info, tuple) and len(info)>1 and isinstance(info[1], BaseException):
             chain.append(info[1])
+    for item in chain:
+        if isinstance(item,DownloadFailure):return item
     text = str(error).lower()
     statuses = [getattr(x, 'status', None) or getattr(x, 'code', None) for x in chain]
     if any(type(x).__name__ == 'UnsafeURL' for x in chain) or 'private destination' in text or 'private or invalid' in text:
@@ -81,6 +84,10 @@ def classify(error, phase='downloading'):
         code = 'processing'
     elif any(x in text for x in ('sign in','login required','需要登录','private video','members-only','cookie 文件')):
         code = 'login_required'
+    elif any(x in text for x in ('平台拒绝','平台限制访问','反爬拦截','作品已限制访问','可能需要 cookie')):
+        code = 'access_denied'
+    elif any(x in text for x in ('无效链接','有效的视频网页链接','图集，请逐项','单条视频的分享')):
+        code = 'invalid_input'
     elif 429 in statuses or re.search(r'(?:http(?: error)?[: ]+|status[: =]+)429\b',text):
         code = 'rate_limited'
     elif 410 in statuses or 'url has expired' in text or 'signature has expired' in text or re.search(r'http(?: error)?[: ]+410\b',text):
@@ -91,7 +98,7 @@ def classify(error, phase='downloading'):
         code = 'unavailable'
     elif any(isinstance(x, subprocess.TimeoutExpired) for x in chain) or '超过时间限制' in text:
         code = 'timeout'
-    elif any(isinstance(x,(TimeoutError,ConnectionError)) for x in chain) or any(type(x).__name__ in ('TransportError','ReadTimeout','ConnectionError') for x in chain) or any(x in text for x in ('remote end closed','connection reset','connection aborted','timed out','bytes read','did not get any data','response ended before')) or any(isinstance(s,int) and 500<=s<=599 for s in statuses) or re.search(r'http(?: error)?[: ]+5[0-9]{2}\b',text):
+    elif any(isinstance(x,(TimeoutError,ConnectionError)) for x in chain) or any(type(x).__name__ in ('TransportError','ReadTimeout','ConnectionError') for x in chain) or any(x in text for x in ('remote end closed','connection reset','connection aborted','timed out','bytes read','did not get any data','网络请求失败','response ended before','range response','media source changed')) or any(isinstance(s,int) and 500<=s<=599 for s in statuses) or re.search(r'http(?: error)?[: ]+5[0-9]{2}\b',text):
         code = 'network'
     elif '繁忙' in text or '任务记录已满' in text:
         code = 'busy'

@@ -171,7 +171,7 @@ async def api_get_prepared_file(
     if file_path.resolve().parent != TEMP_DIR.resolve():
         raise HTTPException(status_code=404, detail='无效的媒体文件路径')
     if not file_path.exists() or file_path.stat().st_size == 0:
-        raise HTTPException(status_code=404, detail="文件不存在或已失效，请重新解析下载")
+        raise HTTPException(status_code=404, detail=DownloadFailure('file_expired','transfer').public())
 
     ext = file_path.suffix.lstrip(".").lower()
     media_type = "audio/mpeg" if ext == "mp3" else "video/mp4"
@@ -363,6 +363,7 @@ async def api_system_version():
 async def api_health():
     import shutil
     import yt_dlp
+    from app.version import build_info
     dependencies = {name:bool(shutil.which(name)) for name in ('ffmpeg','ffprobe','node')}
     from app.services import download_manager as dm
     with dm._state_lock:
@@ -370,7 +371,7 @@ async def api_health():
                 'readers':sum(dm._active_file_leases.values()),
                 'reserved_bytes':sum(dm._storage_reservations.values())}
     return {'status':'ok' if all(dependencies.values()) else 'degraded',
-            'dependencies':dependencies, 'engine_version':yt_dlp.version.__version__,
+            'build':build_info(), 'dependencies':dependencies, 'engine_version':yt_dlp.version.__version__,
             'automatic_upgrade':False, 'mode':'authenticated' if os.getenv('ORBIT_API_KEY') else 'local', 'active':active,
             'runtime_mode':os.getenv('FREDDEAZY_MODE', 'local'),
             'platform_availability':'requires separate live validation'}

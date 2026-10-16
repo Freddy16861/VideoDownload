@@ -10,6 +10,7 @@ vendor = root / "desktop" / "vendor"
 datas = [(str(root / "app" / "static"), "app/static"),
          (str(root / "licenses"), "licenses"),
          (str(root / "THIRD_PARTY_NOTICES.md"), ".")]
+datas.append((str(root / 'build' / 'build-info.json'), '.'))
 binaries = []
 hiddenimports = collect_submodules("app") + collect_submodules("uvicorn")
 for package in ("yt_dlp", "yt_dlp_ejs", "curl_cffi", "certifi"):
