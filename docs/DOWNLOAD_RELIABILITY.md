@@ -25,7 +25,7 @@ python scripts/verify_reliability.py --live --runtime server
 python scripts/verify_reliability.py --live --runtime desktop --executable dist/Freddeazy/Freddeazy.exe --platform bilibili
 ```
 
-第一条运行离线 Python/JavaScript 回归，真实样本明确标记为 skipped。真实验收清单位于 `tests/media_samples.json`，默认每个平台测试 video，可用 `--modes` 扩展。每个测试服务使用独立数据目录、临时端口，不自动复制本机 Cookie。
+第一条运行离线 Python/JavaScript 回归，真实样本明确标记为 skipped。真实验收清单位于 `tests/media_samples.json`，默认每个平台测试 video，可用 `--modes` 扩展。无声音源不要求音轨，其 MP3 模式明确跳过；快手清单使用历史视频验收链接，图集需另行验收。每个测试服务使用独立数据目录、临时端口，不自动复制本机 Cookie。
 
 报告保存于 `validation_modes/reliability/report.json`，包含代码版本、是否存在未提交改动、运行模式、实际服务版本，以及使用 EXE 时的哈希。每个真实样本核对任务、完整 HTTP 文件、Range、字节数、轨道、时长与整段解码。
 

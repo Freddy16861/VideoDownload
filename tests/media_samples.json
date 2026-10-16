@@ -36,12 +36,12 @@
     "id": "reddit-public",
     "platform": "reddit",
     "url": "https://www.reddit.com/r/aww/comments/90bu6w/heat_index_was_110_degrees_so_we_offered_him_a/",
-    "expect_audio": true,
+    "expect_audio": false,
     "modes": [
       "video",
-      "audio",
       "mute"
-    ]
+    ],
+    "note": "Original public sample is a silent GIF/video; no audio extraction expected."
   },
   {
     "id": "douyin-public",
@@ -57,7 +57,7 @@
   {
     "id": "kuaishou-public",
     "platform": "kuaishou",
-    "url": "https://v.m.chenzhongtech.com/fw/photo/3xbr5pi8hxi4e6s",
+    "url": "https://v.kuaishou.com/KbJvvdXA",
     "expect_audio": true,
     "modes": [
       "video",

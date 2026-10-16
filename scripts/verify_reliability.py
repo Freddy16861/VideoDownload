@@ -144,6 +144,9 @@ def main():
                 report['running_build']=health.get('build');report['engine']=health.get('engine_version')
                 for sample in selected:
                     for mode in args.modes.split(','):
+                        if mode not in sample.get('modes',[]):
+                            report['results'].append({'sample':sample['id'],'mode':mode,'status':'skipped','reason':'This sample does not support this mode'})
+                            save();continue
                         print(sample['platform']+' '+mode+': checking',flush=True)
                         item=check_sample(sample,mode,api,request,folder,args.timeout)
                         report['results'].append(item);save()
