@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from app.config import DEFAULT_UA
 from app.services.safe_http import safe_get, is_safe_url, UnsafeURL
-from app.services.download_manager import TEMP_DIR, storage_budget
+from app.services.download_manager import TEMP_DIR, storage_budget, _probe
 
 MAX_BYTES = int(os.getenv('MAX_DOWNLOAD_BYTES', str(512 * 1024 * 1024)))
 TRANSFER_TIMEOUT = 600
@@ -45,6 +45,9 @@ def _stream_with_ffmpeg(upstream_resp, cmd, cancel=None):
             upstream_resp.close()
         if not size:
             raise RuntimeError('媒体源返回空内容')
+        length=int(upstream_resp.headers.get('Content-Length','0') or 0)
+        if length and size!=length:
+            raise RuntimeError('上游传输中断，文件不完整')
         command = list(cmd)
         command[command.index('pipe:0')] = str(source)
         command[command.index('-i'):command.index('-i')] = ['-protocol_whitelist', 'file,pipe,crypto,data']
@@ -69,6 +72,7 @@ def _stream_with_ffmpeg(upstream_resp, cmd, cancel=None):
                 raise RuntimeError('媒体转码失败: ' + log.read().decode('utf-8', errors='replace')[-800:])
         if not output.exists() or not 0 < output.stat().st_size <= MAX_BYTES:
             raise RuntimeError('转码未生成有效文件或超过大小限制')
+        _probe(output,audio=output.suffix=='.mp3',muted=output.suffix=='.mp4')
         with output.open('rb') as handle:
             while chunk := handle.read(65536):
                 if cancel and cancel.is_set():

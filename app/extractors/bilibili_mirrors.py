@@ -1,5 +1,6 @@
 """Retain Bilibili's supplied CDN alternatives without rewriting signed URLs."""
 from copy import deepcopy
+import re
 
 from yt_dlp.extractor.bilibili import BiliBiliIE as UpstreamBilibiliIE
 from yt_dlp.downloader.http import HttpFD
@@ -29,6 +30,38 @@ class CompleteResponse:
         return data
 
 
+class RangeValidator:
+    def __init__(self):
+        self.resources={}
+
+    def validate(self, request, response):
+        value=request.headers.get('Range')
+        if not value:
+            return
+        wanted=re.fullmatch(r'bytes=(\d+)-(\d*)',value)
+        if not wanted:
+            raise TransportError('Invalid requested byte range')
+        start=int(wanted[1]);end=int(wanted[2]) if wanted[2] else None
+        actual=re.fullmatch(r'bytes (\d+)-(\d+)/(\d+)',response.headers.get('Content-Range',''))
+        if response.status==200 and start==0:
+            length=response.headers.get('Content-Length','')
+            if length.isdigit() and end is not None and 0<int(length)<=end+1:
+                return
+        if response.status!=206 or not actual:
+            raise TransportError('Range response missing or ignored by media source')
+        first,last,total=map(int,actual.groups())
+        length=response.headers.get('Content-Length')
+        if (first!=start or last<first or total<=last or
+                (end is not None and last!=min(end,total-1)) or
+                (length is not None and (not length.isdigit() or int(length)!=last-first+1))):
+            raise TransportError('Range response does not match requested byte interval')
+        identity=(total,response.headers.get('ETag'),response.headers.get('Last-Modified'))
+        previous=self.resources.get(request.url)
+        if previous and (previous[0]!=total or any(a and b and a!=b for a,b in zip(previous[1:],identity[1:]))):
+            raise TransportError('Media source changed during range download')
+        self.resources[request.url]=identity
+
+
 class OwnedHttpFD(HttpFD):
     """Close files even when HTTP retry exhaustion leaves upstream closures alive."""
     def sanitize_open(self, filename, open_mode):
@@ -40,10 +73,12 @@ class OwnedHttpFD(HttpFD):
     def real_download(self, filename, info_dict):
         self._owned_streams = []
         responses = []
+        validator=RangeValidator()
         original_open = self.ydl.urlopen
         def checked_open(request):
             response = original_open(request)
             responses.append(response)
+            validator.validate(request,response)
             return CompleteResponse(response)
         self.ydl.urlopen = checked_open
         try:

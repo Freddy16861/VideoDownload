@@ -77,7 +77,7 @@ def classify(error, phase='downloading'):
         code = 'size_limit'
     elif phase == 'validating' or any(x in text for x in ('不完整','未生成完整','未生成有效','不含视频轨','静音处理未完成','未生成正确的 mp3')):
         code = 'integrity'
-    elif any(x in text for x in ('postprocessing','转码失败','封装失败')):
+    elif phase=='processing' or any(x in text for x in ('postprocessing','转码失败','封装失败')):
         code = 'processing'
     elif any(x in text for x in ('sign in','login required','需要登录','private video','members-only','cookie 文件')):
         code = 'login_required'

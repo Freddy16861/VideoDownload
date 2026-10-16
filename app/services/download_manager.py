@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -276,8 +277,9 @@ def sanitize_filename(name):
 def _get_cache_key(url, quality, is_audio, muted=False, platform='generic'):
     return hashlib.sha256(f'{url}|{quality}|{is_audio}|{muted}|{platform}'.encode()).hexdigest()[:24]
 
-def _probe(path, audio=False, muted=False, expected_duration=None, max_resolution=None):
-    result = subprocess.run(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe,crypto,data', '-show_streams', '-show_format', '-of', 'json', str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
+def _probe(path, audio=False, muted=False, expected_duration=None, max_resolution=None, expected_audio=False, strict=False, timeout=20):
+    deadline=time.monotonic()+timeout
+    result = subprocess.run(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe,crypto,data', '-show_streams', '-show_format', '-of', 'json', str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=min(20,timeout))
     if result.returncode:
         raise RuntimeError('媒体文件不完整或格式无效')
     details=json.loads(result.stdout)
@@ -287,6 +289,12 @@ def _probe(path, audio=False, muted=False, expected_duration=None, max_resolutio
             raise RuntimeError('未生成正确的 MP3 音频')
     elif not any(t.get('codec_type') == 'video' for t in tracks):
         raise RuntimeError('输出文件不含视频轨')
+    if expected_audio and not audio and not muted and not any(t.get('codec_type')=='audio' for t in tracks):
+        raise DownloadFailure('integrity','validating')
+    if not audio:
+        video=next((t for t in tracks if t.get('codec_type')=='video'),{})
+        if not video.get('width') or not video.get('height'):
+            raise DownloadFailure('integrity','validating')
     if muted and any(t.get('codec_type') == 'audio' for t in tracks):
         raise RuntimeError('静音处理未完成')
     if max_resolution:
@@ -295,8 +303,17 @@ def _probe(path, audio=False, muted=False, expected_duration=None, max_resolutio
             raise RuntimeError('实际视频超过所选画质上限，请选择源文件实际支持的画质')
     if expected_duration:
         duration=float(details.get('format',{}).get('duration') or 0)
-        if duration < float(expected_duration)-max(2,float(expected_duration)*0.02):
+        if not math.isfinite(duration) or duration < float(expected_duration)-max(2,float(expected_duration)*0.02):
             raise RuntimeError('媒体时长明显不足，下载可能不完整')
+    if strict:
+        check=subprocess.run(['ffmpeg','-v','error','-xerror','-err_detect','explode',
+            '-protocol_whitelist','file,pipe,crypto,data','-i',str(path),
+            '-map','0:v?','-map','0:a?','-f','null','-'],stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,timeout=max(0.01,deadline-time.monotonic()))
+        if check.returncode:
+            raise DownloadFailure('integrity','validating')
+    return details
+
 
 def select_video(ctx, height, muted=False):
     """Compare landscape and portrait together, rather than fallback order."""
@@ -404,9 +421,10 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
     try:
         original_info=None
         selected_key=None
+        expects_audio=False
         base_selector=opts['format']
         def select(ctx):
-            nonlocal selected_key
+            nonlocal selected_key, expects_audio
             selector=base_selector if callable(base_selector) else ydl.build_format_selector(base_selector)
             chosen=list(selector(ctx))
             if not chosen:
@@ -415,6 +433,8 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
             if selected_key is not None and current!=selected_key:
                 raise DownloadFailure('quality_unavailable','extracting')
             selected_key=current
+            expects_audio=any(node.get('acodec') not in (None,'none','unknown')
+                for node in (chosen[0].get('requested_formats') or [chosen[0]]))
             return iter(chosen)
         opts['format']=select
         for round_index in range(3):
@@ -462,7 +482,11 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
         phase[0]='validating'
         budget.check()
         report('validating')
-        _probe(path, audio=is_audio, muted=muted, expected_duration=info.get('duration'),max_resolution=None if is_audio else h)
+        _probe(path, audio=is_audio, muted=muted, expected_duration=info.get('duration'),
+               max_resolution=None if is_audio else h,expected_audio=expects_audio,
+               strict=budget.attempts>1 or os.getenv('FREDDEAZY_STRICT_MEDIA')=='1',
+               timeout=min(120,budget.remaining()))
+        budget.check()
         if path.stat().st_size > MAX_BYTES:
             raise RuntimeError('合并文件超过大小限制')
         return str(path)
