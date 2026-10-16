@@ -97,7 +97,5 @@ def media_attempts(info):
 
 
 def connection_failure(error):
-    message = str(error).lower()
-    return any(marker in message for marker in (
-        'remote end closed', 'connection', 'timed out', 'http error',
-        'unable to download', 'bytes read', 'did not get any data', 'giving up after'))
+    from app.services.errors import classify
+    return classify(error).code in ('network','rate_limited','source_expired','access_denied')

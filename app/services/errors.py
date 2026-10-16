@@ -2,6 +2,8 @@
 import errno
 import re
 import subprocess
+import time
+from email.utils import parsedate_to_datetime
 
 # message, action, retryable, HTTP status
 ERRORS = {
@@ -30,6 +32,7 @@ class DownloadFailure(RuntimeError):
     def __init__(self, code='unknown', phase='downloading'):
         self.code = code if code in ERRORS else 'unknown'
         self.phase = phase if phase in PHASES else 'downloading'
+        self.retry_after = None
         super().__init__(ERRORS[self.code][0])
 
     def public(self):
@@ -94,4 +97,17 @@ def classify(error, phase='downloading'):
         code = 'busy'
     else:
         code = 'unknown'
-    return DownloadFailure(code,phase)
+    failure=DownloadFailure(code,phase)
+    if code=='rate_limited':
+        for item in chain:
+            response=getattr(item,'response',None)
+            headers=getattr(response,'headers',None) or getattr(item,'headers',{}) or {}
+            value=headers.get('Retry-After')
+            if value:
+                try:
+                    failure.retry_after=max(0,float(value))
+                except (TypeError,ValueError):
+                    try: failure.retry_after=max(0,parsedate_to_datetime(value).timestamp()-time.time())
+                    except (TypeError,ValueError,OverflowError): pass
+                break
+    return failure

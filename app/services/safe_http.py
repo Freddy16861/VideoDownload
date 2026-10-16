@@ -298,15 +298,28 @@ class SecureYoutubeDL(yt_dlp.YoutubeDL):
         if self._orbit_platform == 'bilibili':
             from yt_dlp.utils import DownloadError
             from app.extractors.bilibili_mirrors import media_attempts, connection_failure
+            budget = self.params.get('orbit_recovery')
             attempts = list(media_attempts(info))
             for index, attempt in enumerate(attempts):
+                if budget:
+                    budget.media_attempt()
                 try:
                     result = super().process_info(attempt)
                 except DownloadError as exc:
                     if index == len(attempts) - 1 or not connection_failure(exc):
                         raise
+                    if budget:
+                        from app.services.errors import classify
+                        failure=classify(exc)
+                        budget.last_failure=failure
+                        if budget.attempts >= budget.max_attempts:
+                            raise
+                        budget.wait(failure, budget.attempts, 'switching_source')
                     continue
                 info.clear()
                 info.update(attempt)
                 return result
+        budget=self.params.get('orbit_recovery')
+        if budget:
+            budget.media_attempt()
         return super().process_info(info)

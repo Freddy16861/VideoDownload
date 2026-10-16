@@ -55,7 +55,7 @@ class TikTokUpgradeTests(unittest.TestCase):
             raise RuntimeError('stop before network')
         with tempfile.TemporaryDirectory() as folder, patch.object(dm, 'TEMP_DIR', Path(folder)), \
                 patch.object(dm, 'SecureYoutubeDL', side_effect=capture):
-            with self.assertRaisesRegex(RuntimeError, 'stop before network'):
+            with self.assertRaisesRegex(RuntimeError, '下载任务失败'):
                 dm._sync_download(self.URL, str(Path(folder)/'audio.%(ext)s'), is_audio=True, platform='tiktok')
         music = {'format_id':'short-music','url':'https://public.example/music.mp3',
                  'ext':'mp3','vcodec':'none','acodec':'mp3','duration':12}

@@ -15,6 +15,7 @@ from app.config import BASE_DIR, DATA_DIR, COOKIE_FILES, DEFAULT_UA
 from app.runtime import worker_command
 from app.services.safe_http import SecureYoutubeDL
 from app.services.errors import classify, DownloadFailure
+from app.services.recovery import RecoveryBudget, selection_key, verify_identity
 
 TEMP_DIR = DATA_DIR / 'temp_downloads'
 TEMP_DIR.mkdir(exist_ok=True)
@@ -325,6 +326,7 @@ def select_video(ctx, height, muted=False):
 def _sync_download(url, output_path, quality='1080', is_audio=False, platform='generic', muted=False, cancel=None):
     started = time.monotonic()
     last_progress = [0.0]
+    phase = ['extracting']
     def report(phase, **details):
         temporary=TEMP_DIR/(Path(output_path).stem+'.progress.tmp')
         final=TEMP_DIR/(Path(output_path).stem+'.progress.json')
@@ -335,7 +337,14 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
             # Windows can briefly hold the snapshot open during UI polling.
             # Progress is best effort; the next update must not abort media.
             pass
+    def cleanup_attempt():
+        prefix=Path(output_path).stem
+        for candidate in TEMP_DIR.glob(prefix+'*'):
+            if candidate.is_file() and not candidate.name.endswith(('.worker.log','.progress.json','.progress.tmp')):
+                candidate.unlink(missing_ok=True)
+    budget=RecoveryBudget(MAX_SECONDS,cancel,report,cleanup_attempt)
     def progress(data):
+        budget.check()
         if cancel and cancel.is_set():
             raise RuntimeError('下载已取消')
         if time.monotonic() - started > MAX_SECONDS:
@@ -352,13 +361,21 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
                    percentage=round(min(100,done/total*100),1) if total else None)
             last_progress[0]=time.monotonic()
     opts = dict(quiet=True, no_warnings=True, noprogress=True, outtmpl=output_path, noplaylist=True,
-                retries=3, fragment_retries=3, socket_timeout=15, concurrent_fragment_downloads=1,
+                retries=0, fragment_retries=0, extractor_retries=0, file_access_retries=0,
+                socket_timeout=15, concurrent_fragment_downloads=1, continuedl=False,
+                skip_unavailable_fragments=False,
                 progress_hooks=[progress], max_filesize=MAX_BYTES, hls_prefer_native=True,
                 proxy='', cachedir=False, js_runtimes={'node':{}}, compat_opts={'no-direct-merge'},
                 http_headers={'User-Agent':DEFAULT_UA},
                 format_sort=['res','vcodec:avc','acodec:aac','br'],
                 postprocessor_args={'ffmpeg_i':['-protocol_whitelist','file,pipe,crypto,data']})
     opts['orbit_platform']=platform
+    opts['orbit_recovery']=budget
+    def postprocess(data):
+        phase[0]='processing'
+        report('processing')
+        budget.check()
+    opts['postprocessor_hooks']=[postprocess]
     if platform == 'bilibili':
         opts['http_headers']['Referer'] = 'https://www.bilibili.com/'
         # Some Bilibili CDN paths truncate large/open-ended responses. Use
@@ -385,15 +402,47 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
     with _state_lock:
         _active_prefixes.add(prefix)
     try:
-        with SecureYoutubeDL(opts) as ydl:
-            if platform in ('douyin','kuaishou','xiaohongshu'):
-                from app.extractors.domestic_media import media_info
-                info=media_info(url,platform)
-            else:
-                info=ydl.extract_info(url,download=False)
-            if not info or info.get('_type') in ('playlist','multi_video'):
-                raise RuntimeError('请下载单个媒体项目；图集请逐项保存')
-            ydl.process_ie_result(info,download=True)
+        original_info=None
+        selected_key=None
+        base_selector=opts['format']
+        def select(ctx):
+            nonlocal selected_key
+            selector=base_selector if callable(base_selector) else ydl.build_format_selector(base_selector)
+            chosen=list(selector(ctx))
+            if not chosen:
+                raise DownloadFailure('quality_unavailable','extracting')
+            current=selection_key(chosen[0])
+            if selected_key is not None and current!=selected_key:
+                raise DownloadFailure('quality_unavailable','extracting')
+            selected_key=current
+            return iter(chosen)
+        opts['format']=select
+        for round_index in range(3):
+            budget.check()
+            phase[0]='extracting'
+            report('extracting',attempt=round_index+1,max_attempts=3)
+            try:
+                with SecureYoutubeDL(opts) as ydl:
+                    if platform in ('douyin','kuaishou','xiaohongshu'):
+                        from app.extractors.domestic_media import media_info
+                        info=media_info(url,platform)
+                    else:
+                        info=ydl.extract_info(url,download=False)
+                    if not info or info.get('_type') in ('playlist','multi_video'):
+                        raise RuntimeError('请下载单个媒体项目；图集请逐项保存')
+                    verify_identity(original_info,info)
+                    original_info=original_info or dict(info)
+                    phase[0]='downloading'
+                    report('downloading')
+                    ydl.process_ie_result(info,download=True)
+                break
+            except Exception as exc:
+                failure=classify(exc,phase[0])
+                if round_index==2 or not budget.can_retry(failure):
+                    raise failure from exc
+                budget.wait(failure,round_index+1,
+                            'refreshing' if failure.code=='source_expired' else 'retrying')
+                cleanup_attempt()
         progress({})
         candidates = [p for p in TEMP_DIR.glob(prefix + '.*') if p.suffix.lower() in ('.mp4','.mp3','.m4a','.webm','.mkv') and p.stat().st_size]
         preferred = next((p for p in candidates if p.suffix == ('.mp3' if is_audio else '.mp4')), None)
@@ -406,10 +455,12 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
             cmd += ['-an'] if muted else ['-map','0:a?','-c:a','copy']
             cmd += ['-movflags','+faststart',str(final)]
             with (TEMP_DIR / (prefix + '.log')).open('wb') as log:
-                ret = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=log, timeout=180)
+                ret = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=log, timeout=min(180,budget.remaining()))
             if ret.returncode:
                 raise RuntimeError('视频封装失败')
             path = final
+        phase[0]='validating'
+        budget.check()
         report('validating')
         _probe(path, audio=is_audio, muted=muted, expected_duration=info.get('duration'),max_resolution=None if is_audio else h)
         if path.stat().st_size > MAX_BYTES:
@@ -422,7 +473,8 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
                 except OSError:pass
         for p in TEMP_DIR.glob(prefix + '_final.*'):
             p.unlink(missing_ok=True)
-        raise
+        failure=classify(sys.exc_info()[1],phase[0])
+        raise failure
     finally:
         with _state_lock:
             _active_prefixes.discard(prefix)
