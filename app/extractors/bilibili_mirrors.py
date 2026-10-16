@@ -16,6 +16,9 @@ class CompleteResponse:
         self.received = 0
         length = response.headers.get('Content-Length')
         self.expected = int(length) if length and length.isdigit() and not response.headers.get('Content-Encoding') else None
+        interval=re.fullmatch(r'bytes (\d+)-(\d+)/(\d+)',response.headers.get('Content-Range',''))
+        if self.expected is None and interval and not response.headers.get('Content-Encoding'):
+            self.expected=int(interval[2])-int(interval[1])+1
 
     def __getattr__(self, name):
         return getattr(self.response, name)
@@ -26,6 +29,8 @@ class CompleteResponse:
         data = self.response.read(amount)
         if not data and self.expected is not None and self.received < self.expected:
             raise TransportError('Bilibili CDN response ended before the advertised byte count')
+        if self.expected is not None and self.received+len(data)>self.expected:
+            raise TransportError('Bilibili CDN response exceeded advertised byte count')
         self.received += len(data)
         return data
 
@@ -42,6 +47,8 @@ class RangeValidator:
         if not wanted:
             raise TransportError('Invalid requested byte range')
         start=int(wanted[1]);end=int(wanted[2]) if wanted[2] else None
+        if response.headers.get('Content-Encoding','identity').lower()!='identity':
+            raise TransportError('Range response uses unexpected content encoding')
         actual=re.fullmatch(r'bytes (\d+)-(\d+)/(\d+)',response.headers.get('Content-Range',''))
         if response.status==200 and start==0:
             length=response.headers.get('Content-Length','')
@@ -59,7 +66,7 @@ class RangeValidator:
         previous=self.resources.get(request.url)
         if previous and (previous[0]!=total or any(a and b and a!=b for a,b in zip(previous[1:],identity[1:]))):
             raise TransportError('Media source changed during range download')
-        self.resources[request.url]=identity
+        self.resources[request.url]=identity if not previous else (total,identity[1] or previous[1],identity[2] or previous[2])
 
 
 class OwnedHttpFD(HttpFD):

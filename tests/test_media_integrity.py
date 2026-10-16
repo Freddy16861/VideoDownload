@@ -53,3 +53,26 @@ class RangeTests(unittest.TestCase):
         for total,etag in ((10,'one'),(9,'two')):
             with self.assertRaises(TransportError):
                 validator.validate(Request('https://cdn.example/v',headers={'Range':'bytes=3-5'}),self.response({'Content-Range':f'bytes 3-5/{total}','ETag':etag}))
+
+class ResponseLengthTests(unittest.TestCase):
+    def test_content_range_still_bounds_a_response_without_content_length(self):
+        from app.extractors.bilibili_mirrors import CompleteResponse
+        response=Response(io.BytesIO(b'ab'),'https://cdn.example/v',{'Content-Range':'bytes 0-4/9'},status=206)
+        checked=CompleteResponse(response)
+        self.assertEqual(checked.read(5),b'ab')
+        with self.assertRaises(TransportError):checked.read(5)
+
+    def test_overlong_response_is_rejected(self):
+        from app.extractors.bilibili_mirrors import CompleteResponse
+        checked=CompleteResponse(Response(io.BytesIO(b'abcdef'),'https://cdn.example/v',{'Content-Length':'3'}))
+        with self.assertRaises(TransportError):checked.read(9)
+
+    def test_known_etag_survives_a_chunk_with_no_etag(self):
+        validator=RangeValidator()
+        def piece(start,etag=None):
+            headers={'Content-Range':f'bytes {start}-{start+2}/9'}
+            if etag:headers['ETag']=etag
+            return Response(io.BytesIO(b'123'),'https://cdn.example/v',headers,status=206)
+        for start,etag in ((0,'old'),(3,None)):
+            validator.validate(Request('https://cdn.example/v',headers={'Range':f'bytes={start}-{start+2}'}),piece(start,etag))
+        with self.assertRaises(TransportError):validator.validate(Request('https://cdn.example/v',headers={'Range':'bytes=6-8'}),piece(6,'new'))

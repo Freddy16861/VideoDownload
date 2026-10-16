@@ -98,7 +98,7 @@ def classify(error, phase='downloading'):
         code = 'unavailable'
     elif any(isinstance(x, subprocess.TimeoutExpired) for x in chain) or '超过时间限制' in text:
         code = 'timeout'
-    elif any(isinstance(x,(TimeoutError,ConnectionError)) for x in chain) or any(type(x).__name__ in ('TransportError','ReadTimeout','ConnectionError') for x in chain) or any(x in text for x in ('remote end closed','connection reset','connection aborted','timed out','bytes read','did not get any data','网络请求失败','response ended before','range response','media source changed')) or any(isinstance(s,int) and 500<=s<=599 for s in statuses) or re.search(r'http(?: error)?[: ]+5[0-9]{2}\b',text):
+    elif any(isinstance(x,(TimeoutError,ConnectionError)) for x in chain) or any(type(x).__name__ in ('TransportError','ReadTimeout','ConnectionError') for x in chain) or any(x in text for x in ('remote end closed','connection reset','connection aborted','timed out','bytes read','did not get any data','网络请求失败','response ended before','response exceeded','range response','media source changed')) or any(isinstance(s,int) and 500<=s<=599 for s in statuses) or re.search(r'http(?: error)?[: ]+5[0-9]{2}\b',text):
         code = 'network'
     elif '繁忙' in text or '任务记录已满' in text:
         code = 'busy'
