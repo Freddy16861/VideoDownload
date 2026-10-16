@@ -7,6 +7,9 @@ from urllib.parse import urlparse, urljoin
 from curl_cffi import CurlOpt, requests
 import yt_dlp
 from yt_dlp.networking._urllib import UrllibRH
+from yt_dlp.networking._curlcffi import CurlCFFIRH, CurlCFFIResponseAdapter
+from yt_dlp.networking.exceptions import HTTPError, TransportError
+from yt_dlp.networking.impersonate import ImpersonateTarget
 from yt_dlp.cookies import YoutubeDLCookieJar
 
 COOKIE_DOMAINS={
@@ -170,12 +173,90 @@ class SecureUrllibRH(UrllibRH):
         finally:
             _guard.reset(token)
 
+class SecureCurlCFFIRH(CurlCFFIRH):
+    """Browser TLS with pinned public DNS and a checked redirect at every hop."""
+    RH_KEY = 'CurlCFFI'
+
+    def _create_instance(self, cookiejar=None):
+        return requests.Session(cookies=cookiejar, trust_env=False)
+
+    def _send(self, request):
+        session = self._get_instance(
+            cookiejar=self._get_cookiejar(request) if 'cookie' not in request.headers else None)
+        current = canonical_url(request.url)
+        headers = self._get_impersonate_headers(request)
+        method, data = request.method, request.data
+        visited = set()
+        timeout = self._calculate_timeout(request)
+        for hop in range(6):
+            current = canonical_url(current)
+            if current in visited:
+                raise UnsafeURL('下载链接出现循环重定向')
+            visited.add(current)
+            host, port, ips = public_addresses(current)
+            ips.sort(key=lambda ip: ':' in ip)
+            pinned = ','.join(f'[{ip}]' if ':' in ip else ip for ip in ips)
+            # Streaming duplicates this configured handle. libcurl never follows
+            # redirects itself, so no new host can bypass the public DNS check.
+            session.curl.setopt(CurlOpt.PROXY, b'')
+            if ':' not in host:
+                session.curl.setopt(CurlOpt.RESOLVE, [f'{host}:{port}:{pinned}'.encode()])
+            try:
+                raw = session.request(
+                    method=method, url=current, headers=headers, data=data,
+                    verify=self.verify, timeout=(timeout, timeout),
+                    allow_redirects=False, stream=True,
+                    impersonate=self._SUPPORTED_IMPERSONATE_TARGET_MAP.get(self._get_request_target(request)))
+            except requests.errors.RequestsError as exc:
+                raise TransportError(cause=exc) from exc
+            response = CurlCFFIResponseAdapter(raw)
+            if response.status not in (301, 302, 303, 307, 308):
+                if not 200 <= response.status < 300:
+                    raise HTTPError(response)
+                return response
+            location = response.headers.get('Location')
+            if not location or hop == 5:
+                raise HTTPError(response, redirect_loop=True)
+            status = response.status
+            response.close()
+            target = canonical_url(urljoin(current, location))
+            old, new = urlparse(current), urlparse(target)
+            if (old.scheme, old.netloc) != (new.scheme, new.netloc):
+                headers = {k:v for k,v in headers.items()
+                           if k.lower() not in ('cookie', 'authorization', 'proxy-authorization')}
+            if (status == 303 and method != 'HEAD') or (status in (301, 302) and method == 'POST'):
+                method, data = 'GET', None
+                headers = {k:v for k,v in headers.items()
+                           if k.lower() not in ('content-type', 'content-length', 'transfer-encoding')}
+            current = target
+
+class SecureTikTokRH(SecureCurlCFFIRH):
+    # TikTok has rejected newer default fingerprints (upstream issue #17604).
+    # Restrict the advertised target too: extractor impersonate=True would
+    # otherwise select the first available target instead of our default.
+    _SUPPORTED_IMPERSONATE_TARGET_MAP = {
+        target: value for target, value in CurlCFFIRH._SUPPORTED_IMPERSONATE_TARGET_MAP.items()
+        if target.client == 'chrome' and target.version == '136'
+    }
+
 class SecureYoutubeDL(yt_dlp.YoutubeDL):
     def __init__(self,params=None,*args,**kwargs):
         params=dict(params or {})
         path=params.pop('cookiefile',None)
         platform=params.pop('orbit_platform','generic')
+        self._orbit_platform = platform
+        if platform in ('reddit', 'tiktok'):
+            params['impersonate'] = ImpersonateTarget(
+                client='chrome', version='136' if platform == 'tiktok' else None)
+            params['http_headers'] = {k:v for k,v in params.get('http_headers', {}).items()
+                                      if k.lower() != 'user-agent'}
         super().__init__(params,*args,**kwargs)
+        if platform == 'reddit':
+            from app.extractors.reddit_guest import RedditGuestIE
+            self.add_info_extractor(RedditGuestIE(self))
+        elif platform == 'tiktok':
+            from app.extractors.tiktok_browser import TikTokBrowserIE
+            self.add_info_extractor(TikTokBrowserIE(self))
         if path:
             self.__dict__['cookiejar']=scoped_cookiejar(path,platform)
 
@@ -186,7 +267,9 @@ class SecureYoutubeDL(yt_dlp.YoutubeDL):
 
     @functools.cached_property
     def _request_director(self):
-        return self.build_request_director([SecureUrllibRH])
+        handlers = {'reddit': [SecureCurlCFFIRH], 'tiktok': [SecureTikTokRH]}.get(
+            self._orbit_platform, [SecureUrllibRH])
+        return self.build_request_director(handlers)
 
     def process_info(self, info):
         from yt_dlp.downloader import get_suitable_downloader

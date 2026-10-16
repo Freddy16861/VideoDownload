@@ -41,3 +41,18 @@ node_modules/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Local assistant state, build caches and generated acceptance results
+/.beads/
+/.beads.gate.lock
+/.serena/
+/.backend-tools/*-upgrade-backup/
+/validation_three_platforms/
+/validation_reddit_regression/
+/validation_reddit_upgrade/
+/validation_tiktok_upgrade/
+/DESKTOP_VALIDATION.json
+/.build-venv/
+/build/
+/dist/
+/desktop/vendor/

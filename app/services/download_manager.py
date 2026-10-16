@@ -356,7 +356,10 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
     if not is_audio and not 144 <= h <= 4320:
         raise RuntimeError('不支持的画质范围，请选择 144P 至 4320P')
     if is_audio:
-        opts.update(format='bestaudio/best', postprocessors=[{'key':'FFmpegExtractAudio','preferredcodec':'mp3','preferredquality':'192'}])
+        # TikTok's standalone music can be a different-length soundtrack.
+        # Extract the actual video's audio before considering audio-only media.
+        audio_format = 'best[vcodec!=none][acodec!=none]/bestaudio/best' if platform == 'tiktok' else 'bestaudio/best'
+        opts.update(format=audio_format, postprocessors=[{'key':'FFmpegExtractAudio','preferredcodec':'mp3','preferredquality':'192'}])
     elif muted:
         opts.update(format=lambda ctx:select_video(ctx,h,True), merge_output_format='mp4')
     else:
