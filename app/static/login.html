@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录 · Freddeazy</title>
+<style>
+  :root{font-family:system-ui,sans-serif;color-scheme:light dark}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#15171c;color:#eee}
+  main{box-sizing:border-box;width:min(420px,100%);padding:32px}
+  h1{font-size:28px;margin-bottom:8px}p{color:#bbc0cc;line-height:1.6}
+  label{display:block;margin:24px 0 8px}input,button{box-sizing:border-box;width:100%;padding:13px;border:1px solid #626878;border-radius:8px;font:inherit}
+  input{background:#232630;color:#fff}button{margin-top:16px;background:#5675ed;color:white;cursor:pointer}#error{color:#ffb6b6;min-height:1.6em}
+</style>
+<main>
+  <h1>Freddeazy</h1>
+  <p>服务器模式<br>输入管理员提供的访问密钥，开始下载。</p>
+  <form id="login">
+    <label for="key">访问密钥</label>
+    <input id="key" name="key" type="password" autocomplete="current-password" required maxlength="4096" autofocus>
+    <button type="submit">登录</button>
+    <p id="error" role="alert" aria-live="polite"></p>
+  </form>
+</main>
+<script>
+document.getElementById('login').addEventListener('submit',async(event)=>{
+  event.preventDefault();
+  const button=event.target.querySelector('button');
+  const error=document.getElementById('error');
+  button.disabled=true;error.textContent='';
+  try{
+    const response=await fetch('/auth/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:document.getElementById('key').value})});
+    if(response.ok){location.replace('/overview');return;}
+    error.textContent=response.status===401?'访问密钥不正确，请重新输入。':'登录失败，请稍后重试。';
+  }catch(_){error.textContent='无法连接服务器，请稍后重试。';}
+  finally{button.disabled=false;}
+});
+</script>
+</html>

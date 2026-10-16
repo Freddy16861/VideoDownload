@@ -1,7 +1,6 @@
 import urllib.parse
 import asyncio
 import os
-import secrets
 from pathlib import Path
 from fastapi import FastAPI, Query, Request, BackgroundTasks, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,6 +10,8 @@ from pydantic import BaseModel, Field
 from typing import Optional
 
 from app.config import STATIC_DIR
+from app.access import access_control, router as access_router
+from app.project import router as project_router
 from app.extractors.base import ParsedResult
 from app.extractors.router import detect_platform, route_and_parse
 from app.services.stream_proxy import stream_media, is_safe_url
@@ -33,6 +34,9 @@ from app.services.updater import (
 )
 
 app = FastAPI(title="Freddeazy API", version="1.0.0")
+app.include_router(access_router)
+app.include_router(project_router)
+app.middleware('http')(access_control)
 
 @app.on_event("startup")
 async def on_startup():
@@ -43,22 +47,6 @@ async def on_startup():
 async def on_shutdown():
     stop_temp_cleaner()
     await asyncio.to_thread(stop_downloads)
-
-@app.middleware('http')
-async def access_control(request: Request, call_next):
-    from fastapi.responses import JSONResponse
-    if request.url.path.startswith('/api/') or request.method == 'POST':
-        origin = request.headers.get('origin')
-        if origin and origin.rstrip('/') != str(request.base_url).rstrip('/'):
-            return JSONResponse({'detail':'不允许跨站请求'}, status_code=403)
-        key = os.getenv('ORBIT_API_KEY', '')
-        peer = request.client.host if request.client else ''
-        if key:
-            if not secrets.compare_digest(request.headers.get('x-api-key', ''), key):
-                return JSONResponse({'detail':'需要有效的 API Key'}, status_code=401)
-        elif peer not in ('127.0.0.1', '::1', 'testclient'):
-            return JSONResponse({'detail':'默认仅允许本机使用；远程访问需配置 ORBIT_API_KEY'}, status_code=403)
-    return await call_next(request)
 
 # Enable CORS for all origins
 app.add_middleware(
@@ -377,6 +365,7 @@ async def api_health():
     return {'status':'ok' if all(dependencies.values()) else 'degraded',
             'dependencies':dependencies, 'engine_version':yt_dlp.version.__version__,
             'automatic_upgrade':False, 'mode':'authenticated' if os.getenv('ORBIT_API_KEY') else 'local', 'active':active,
+            'runtime_mode':os.getenv('FREDDEAZY_MODE', 'local'),
             'platform_availability':'requires separate live validation'}
 
 @app.post("/api/system/update")

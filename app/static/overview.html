@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>项目总览 · Freddeazy</title>
+<link rel="stylesheet" href="/overview.css">
+<script src="/overview.js?v=20261016-1" defer></script>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="/overview"><span>f.</span> freddeazy</a><span id="currentMode" class="pill">正在连接项目</span></header>
+<main>
+<section class="intro"><p class="eyebrow">YOUR DOWNLOAD WORKSPACE</p><h1>一个项目，<br>三种打开方式。</h1><p class="lead">下载功能共用一套代码。选择你想在哪里运行，继续使用熟悉的下载界面。</p></section>
+<p id="connection" class="connection" role="status">正在读取当前运行状态…</p>
+<section class="modes" aria-label="三种使用方式">
+<article class="card"><div class="card-top"><span class="number">01</span><span id="localState" class="state">本机使用</span></div><div class="symbol" aria-hidden="true">⌂</div><h2>本机模式</h2><p>日常在自己的电脑上使用。视频下载和音视频处理都在本机完成。</p><p class="detail">适合：你现在直接使用这个项目。</p><a id="localLink" class="button" href="/" hidden>进入本机下载 →</a><p id="localHelp" class="hint" hidden>在你的电脑上打开主项目文件夹，双击「启动.bat」，再进入总览。</p></article>
+<article class="card"><div class="card-top"><span class="number">02</span><span id="serverState" class="state">等待配置</span></div><div class="symbol" aria-hidden="true">↗</div><h2>服务器模式</h2><p>通过已部署的网站使用。视频下载和处理在服务器完成，登录后即可操作。</p><p class="detail">适合：其他电脑或手机访问同一个服务。</p><a id="serverLink" class="button" href="/" hidden>进入服务器版 ↗</a><form id="serverForm"><label for="serverAddress">已部署的服务器地址</label><div class="address-row"><input id="serverAddress" type="url" placeholder="https://你的服务地址" autocomplete="url" required><button type="submit">保存地址</button></div><p id="serverHint" class="hint" role="status">尚未配置服务器地址；填写地址后即可跳转。</p></form><button id="clearServer" class="text-button" hidden>清除保存的地址</button></article>
+<article class="card"><div class="card-top"><span class="number">03</span><span id="desktopState" class="state">正在检查</span></div><div class="symbol" aria-hidden="true">▣</div><h2>桌面模式</h2><p>完整解压 Windows 软件包，双击即可使用。运行所需的工具已包含在软件中。</p><p class="detail">适合：不安装开发环境，像普通软件一样打开。</p><a id="desktopLink" class="button" href="/" hidden>进入桌面下载 →</a><a id="desktopDownload" class="button" href="/" hidden download>下载 Windows 桌面包 ↓</a><p id="desktopHelp" class="hint">下载后完整解压，双击 Freddeazy.exe；浏览器不会替你启动电脑上的程序。</p></article>
+</section>
+<section class="explain"><h2>进入不同模式，会发生什么？</h2><p>本机版与桌面版在你的电脑上处理文件；服务器版使用部署机器的网络和资源。这里提供真实入口，点击链接不会把当前服务自动变成另一种运行环境。</p><p>服务器尚未部署时，需要先完成部署；桌面包下载后需要解压运行。三种方式使用同样的下载功能，更新时各自重启、部署或更换软件包。</p></section>
+</main><footer><span>Freddeazy · 项目总览</span><span>一套代码 · 分别运行与发布</span></footer>
+</div>
+</body></html>

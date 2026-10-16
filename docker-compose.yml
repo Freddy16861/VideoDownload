@@ -1,25 +1,19 @@
-version: '3.8'
-
 services:
   freddeazy:
     build: .
     container_name: freddeazy-app
-    restart: always
+    restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "${FREDDEAZY_BIND:-127.0.0.1}:8000:8000"
     volumes:
-      - ./cookies:/app/cookies
+      - freddeazy_data:/data
     environment:
-      - HOST=0.0.0.0
-      - PORT=8000
+      HOST: 0.0.0.0
+      PORT: 8000
+      FREDDEAZY_DATA_DIR: /data
+      ORBIT_API_KEY: ${ORBIT_API_KEY:?Set ORBIT_API_KEY in .env before starting the server}
+      FREDDEAZY_SECURE_COOKIE: ${FREDDEAZY_SECURE_COOKIE:-0}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
 
-  # 自动看门狗服务：每天定时检测并自动热拉取最新镜像重启，保持生产环境永不失效
-  watchtower:
-    image: containrrr/watchtower
-    container_name: freddeazy-watchtower
-    restart: always
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    environment:
-      - WATCHTOWER_CLEANUP=true
-      - WATCHTOWER_POLL_INTERVAL=86400  # 每 24 小时自动巡检并无缝更新一次
+volumes:
+  freddeazy_data:

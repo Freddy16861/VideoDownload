@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from app.config import DEFAULT_UA
 from app.services.safe_http import safe_get, is_safe_url, UnsafeURL
-from app.services.download_manager import storage_budget
+from app.services.download_manager import TEMP_DIR, storage_budget
 
 MAX_BYTES = int(os.getenv('MAX_DOWNLOAD_BYTES', str(512 * 1024 * 1024)))
 TRANSFER_TIMEOUT = 600
@@ -30,7 +30,7 @@ class OwnedStreamingResponse(StreamingResponse):
 
 def _stream_with_ffmpeg(upstream_resp, cmd, cancel=None):
     """Seekable bounded input, checked exit, no unread stderr pipe."""
-    with tempfile.TemporaryDirectory(prefix='orbit-transcode-', dir=Path(__file__).resolve().parents[2] / 'temp_downloads') as folder, storage_budget(Path(folder).name, 2 * MAX_BYTES):
+    with tempfile.TemporaryDirectory(prefix='orbit-transcode-', dir=TEMP_DIR) as folder, storage_budget(Path(folder).name, 2 * MAX_BYTES):
         source = Path(folder) / 'input.media'
         output = Path(folder) / ('output.mp3' if 'mp3' in cmd else 'output.mp4')
         started, size = time.monotonic(), 0

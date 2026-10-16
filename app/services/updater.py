@@ -73,6 +73,8 @@ def get_engine_status() -> Dict[str, Any]:
     }
 
 def perform_upgrade_sync() -> Dict[str, Any]:
+    if getattr(sys, "frozen", False):
+        return {"success": False, "message": "桌面版请下载新版完整软件包后更新"}
     if _cached_info["updating"]:
         return {"success": False, "message": "更新正在进行中，请稍候"}
     

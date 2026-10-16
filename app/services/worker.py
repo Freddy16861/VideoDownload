@@ -3,7 +3,7 @@ import json
 import sys
 from app.services.download_manager import _sync_download
 
-if __name__ == '__main__':
+def main():
     if hasattr(sys.stdout,'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8',errors='replace')
         sys.stderr.reconfigure(encoding='utf-8',errors='replace')
@@ -14,3 +14,7 @@ if __name__ == '__main__':
     except Exception as exc:
         print(str(exc), file=sys.stderr, flush=True)
         raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()

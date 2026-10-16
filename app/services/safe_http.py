@@ -257,6 +257,9 @@ class SecureYoutubeDL(yt_dlp.YoutubeDL):
         elif platform == 'tiktok':
             from app.extractors.tiktok_browser import TikTokBrowserIE
             self.add_info_extractor(TikTokBrowserIE(self))
+        elif platform == 'bilibili':
+            from app.extractors.bilibili_mirrors import BilibiliMirrorsIE
+            self.add_info_extractor(BilibiliMirrorsIE(self))
         if path:
             self.__dict__['cookiejar']=scoped_cookiejar(path,platform)
 
@@ -264,6 +267,21 @@ class SecureYoutubeDL(yt_dlp.YoutubeDL):
         # Supplied authentication files are read-only inputs. Concurrent jobs
         # must not overwrite the user's jar with separate guest updates.
         return None
+
+    def dl(self, name, info, subtitle=False, test=False):
+        if self._orbit_platform == 'bilibili' and not subtitle and not test:
+            from yt_dlp.downloader import get_suitable_downloader
+            from yt_dlp.downloader.http import HttpFD
+            from app.extractors.bilibili_mirrors import OwnedHttpFD
+            if get_suitable_downloader(info, self.params, to_stdout=(name == '-')) is HttpFD:
+                downloader = OwnedHttpFD(self, self.params)
+                for hook in self._progress_hooks:
+                    downloader.add_progress_hook(hook)
+                new_info = self._copy_infodict(info)
+                if new_info.get('http_headers') is None:
+                    new_info['http_headers'] = self._calc_headers(new_info)
+                return downloader.download(name, new_info, subtitle)
+        return super().dl(name, info, subtitle=subtitle, test=test)
 
     @functools.cached_property
     def _request_director(self):
@@ -277,4 +295,18 @@ class SecureYoutubeDL(yt_dlp.YoutubeDL):
         downloader = get_suitable_downloader(info, self.params)
         if downloader and issubclass(downloader, ExternalFD):
             raise RuntimeError('此协议需要外部网络下载器，当前安全模式不支持')
+        if self._orbit_platform == 'bilibili':
+            from yt_dlp.utils import DownloadError
+            from app.extractors.bilibili_mirrors import media_attempts, connection_failure
+            attempts = list(media_attempts(info))
+            for index, attempt in enumerate(attempts):
+                try:
+                    result = super().process_info(attempt)
+                except DownloadError as exc:
+                    if index == len(attempts) - 1 or not connection_failure(exc):
+                        raise
+                    continue
+                info.clear()
+                info.update(attempt)
+                return result
         return super().process_info(info)

@@ -1,10 +1,13 @@
 import os
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-STATIC_DIR = Path(__file__).resolve().parent / "static"
-COOKIES_DIR = BASE_DIR / "cookies"
-COOKIES_DIR.mkdir(exist_ok=True)
+from app.runtime import resource_root, data_root
+
+BASE_DIR = resource_root()
+DATA_DIR = data_root()
+STATIC_DIR = BASE_DIR / "app" / "static"
+COOKIES_DIR = DATA_DIR / "cookies"
+COOKIES_DIR.mkdir(parents=True, exist_ok=True)
 
 # Server Config
 HOST = os.getenv("HOST", "0.0.0.0")

@@ -34,10 +34,21 @@ document.addEventListener('DOMContentLoaded', () => {
     async function request(path, options = {}) {
         const response = await fetch(path, options); let data;
         try { data = await response.json(); } catch { throw new Error('服务没有返回有效结果，请稍后重试'); }
+        if (response.status === 401) { location.assign('/login'); throw new Error('登录已过期，请重新登录'); }
         if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : data.error || '操作失败'); return data;
     }
     const post = data => ({ method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data) });
-    request('/api/health').then(data => { $('serviceStatus').textContent = data.status === 'ok' ? '服务已连接' : '部分功能暂不可用'; $('serviceStatus').classList.toggle('online',data.status==='ok'); }).catch(() => { $('serviceStatus').textContent = '服务未连接'; });
+    request('/api/health').then(data => {
+        $('serviceStatus').textContent = data.status === 'ok' ? '服务已连接' : '部分功能暂不可用';
+        $('serviceStatus').classList.toggle('online',data.status==='ok');
+        $('runtimeMode').textContent = {local:'本机',server:'服务器',desktop:'桌面'}[data.runtime_mode] || '本机';
+        $('runtimeMode').title = data.runtime_mode === 'server' ? '下载在服务器执行' : '下载在本机执行';
+        $('logoutButton').hidden = data.runtime_mode !== 'server';
+    }).catch(() => { $('serviceStatus').textContent = '服务未连接'; });
+    $('logoutButton').addEventListener('click', async () => {
+        try { await request('/auth/session', {method:'DELETE'}); location.assign('/login'); }
+        catch (error) { notify(error.message); }
+    });
     function inputChanged() { const urls = links($('urlInput').value); $('platformName').textContent = urls.length > 1 ? '多链接下载' : platform(urls[0]); $('inputCount').textContent = urls.length > 1 ? `${urls.length} 个链接 · 将按顺序下载` : '支持完整分享链接'; if (!parseController) $('btnSubmit').textContent = urls.length > 1 ? `将 ${urls.length} 个链接加入队列 →` : '解析链接 →'; }
     $('urlInput').addEventListener('input',inputChanged);
     $('btnClear').addEventListener('click', () => { parseVersion++; parseController?.abort(); parseController = null; $('btnSubmit').disabled=false; $('urlInput').value=''; result=null; selected=null; $('resultCard').hidden=true; $('errorCard').hidden=true; inputChanged(); $('urlInput').focus(); });

@@ -19,7 +19,10 @@ COPY app/ app/
 
 ENV HOST=0.0.0.0
 ENV PORT=8000
+ENV FREDDEAZY_DATA_DIR=/data
+
+VOLUME ["/data"]
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "app.launcher", "--mode", "server"]

@@ -11,10 +11,11 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 from starlette.responses import FileResponse
-from app.config import BASE_DIR, COOKIE_FILES, DEFAULT_UA
+from app.config import BASE_DIR, DATA_DIR, COOKIE_FILES, DEFAULT_UA
+from app.runtime import worker_command
 from app.services.safe_http import SecureYoutubeDL
 
-TEMP_DIR = BASE_DIR / 'temp_downloads'
+TEMP_DIR = DATA_DIR / 'temp_downloads'
 TEMP_DIR.mkdir(exist_ok=True)
 MAX_BYTES = int(os.getenv('MAX_DOWNLOAD_BYTES', str(512 * 1024 * 1024)))
 MAX_DISK_BYTES = int(os.getenv('MAX_TEMP_BYTES', str(2 * 1024 * 1024 * 1024)))
@@ -106,7 +107,7 @@ def _run_worker(url, output_path, quality, is_audio, platform, muted):
                 raise RuntimeError('下载已取消')
         reserve_storage(Path(output_path).stem, 3 * MAX_BYTES)
         with log_path.open('wb') as log:
-            proc = subprocess.Popen([sys.executable, '-m', 'app.services.worker'],
+            proc = subprocess.Popen(worker_command(),
                 cwd=str(BASE_DIR), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
                 start_new_session=os.name != 'nt',
                 creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0)
@@ -145,10 +146,16 @@ def _run_worker(url, output_path, quality, is_audio, platform, muted):
                 _workers.discard(proc)
                 _active_prefixes.discard(Path(output_path).stem)
                 _worker_paths.pop(getattr(proc,'orbit_key',''),None)
-        log_path.unlink(missing_ok=True)
-        (TEMP_DIR/(Path(output_path).stem+'.progress.json')).unlink(missing_ok=True)
-        (TEMP_DIR/(Path(output_path).stem+'.progress.tmp')).unlink(missing_ok=True)
         release_storage(Path(output_path).stem)
+        # UI polling or antivirus can briefly retain these files on Windows.
+        # Sidecar cleanup must not replace the download result or its real error.
+        for sidecar in (log_path,
+                        TEMP_DIR/(Path(output_path).stem+'.progress.json'),
+                        TEMP_DIR/(Path(output_path).stem+'.progress.tmp')):
+            try:
+                sidecar.unlink(missing_ok=True)
+            except OSError:
+                pass  # The normal expired-file cleaner can retry later.
         if not success:
             for partial in TEMP_DIR.glob(Path(output_path).stem+'*'):
                 if partial.is_file():
@@ -262,7 +269,7 @@ def _get_cache_key(url, quality, is_audio, muted=False, platform='generic'):
     return hashlib.sha256(f'{url}|{quality}|{is_audio}|{muted}|{platform}'.encode()).hexdigest()[:24]
 
 def _probe(path, audio=False, muted=False, expected_duration=None, max_resolution=None):
-    result = subprocess.run(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe,crypto,data', '-show_streams', '-show_format', '-of', 'json', str(path)], capture_output=True, text=True, timeout=20)
+    result = subprocess.run(['ffprobe', '-v', 'error', '-protocol_whitelist', 'file,pipe,crypto,data', '-show_streams', '-show_format', '-of', 'json', str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
     if result.returncode:
         raise RuntimeError('媒体文件不完整或格式无效')
     details=json.loads(result.stdout)
@@ -347,6 +354,9 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
     opts['orbit_platform']=platform
     if platform == 'bilibili':
         opts['http_headers']['Referer'] = 'https://www.bilibili.com/'
+        # Some Bilibili CDN paths truncate large/open-ended responses. Use
+        # bounded ranges so retries resume a small piece on official mirrors.
+        opts['http_chunk_size'] = 512 * 1024
     cookie = COOKIE_FILES.get(platform)
     if cookie and cookie.exists():
         opts['cookiefile'] = str(cookie)

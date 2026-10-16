@@ -7,8 +7,9 @@
 </head>
 <body>
 <div class="shell">
-<header><a class="brand" href="/" aria-label="Freddeazy 首页"><span class="brand-mark">f.</span> freddeazy<span class="local-tag">本地</span></a><div class="header-actions"><span id="serviceStatus" class="service-status">连接中</span><button id="themeButton" class="icon-button" aria-label="切换主题">◐</button><button id="settingsButton" class="quiet-button" aria-expanded="false" aria-controls="settingsPanel">偏好设置</button></div></header>
+<header><a class="brand" href="/" aria-label="Freddeazy 首页"><span class="brand-mark">f.</span> freddeazy<span id="runtimeMode" class="local-tag">连接中</span></a><div class="header-actions"><span id="serviceStatus" class="service-status">连接中</span><button id="logoutButton" class="quiet-button" hidden>退出登录</button><button id="themeButton" class="icon-button" aria-label="切换主题">◐</button><button id="settingsButton" class="quiet-button" aria-expanded="false" aria-controls="settingsPanel">偏好设置</button></div></header>
 <main>
+<nav aria-label="项目导航" style="margin-top:18px"><a class="text-button" href="/overview">← 项目总览</a></nav>
 <section class="intro"><span class="eyebrow">KEEP WHAT INSPIRES YOU</span><h1>好视频，<br>留在你的收藏里。</h1><p>粘贴分享链接，选择视频或音频，然后保存。</p></section>
 <section class="workspace" aria-label="下载工作区">
 <div class="composer card">
@@ -26,5 +27,5 @@
 <section class="queue-section" aria-label="下载任务"><div class="section-heading"><h2>下载任务 <span id="queueCount" class="count">0</span></h2><button id="clearFinished" class="text-button">清除已结束</button></div><div id="queueEmpty" class="empty-state"><span class="empty-icon">↓</span><div><strong>准备好，就开始保存。</strong><p>下载进度、取消和保存操作会显示在这里。</p></div></div><div id="queueList" aria-live="polite" aria-relevant="additions"></div></section>
 <section class="platforms"><span>常用平台</span><div>YouTube <i>·</i> B站 <i>·</i> 抖音 <i>·</i> 小红书 <i>·</i> X <i>·</i> Instagram <i>·</i> 快手</div></section>
 </main><footer><span>Freddeazy</span><span>保存灵感，继续创作。</span></footer>
-</div><div id="toast" class="toast" role="status" hidden></div><script src="/app.js"></script>
+</div><div id="toast" class="toast" role="status" hidden></div><script src="/app.js?v=20261016-modes1"></script>
 </body></html>

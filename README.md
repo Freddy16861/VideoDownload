@@ -1,8 +1,34 @@
 # Freddeazy
 
-本机视频下载工具，采用 FastAPI、yt-dlp 和国内平台专用解析器。前端为项目自写页面，没有接入 Cobalt 官方前后端或 Douyin_TikTok_Download_API 微服务。
+同一套代码支持本机运行、服务器网页和 Windows 桌面打包，采用 FastAPI、yt-dlp 和国内平台专用解析器。前端为项目自写页面，没有接入 Cobalt 官方前后端或 Douyin_TikTok_Download_API 微服务。
+
+## 项目总览入口
+
+启动后浏览器默认打开 `/overview`，可查看三种模式并进入本机下载、保存服务器地址后跳转、下载本机已构建的 Windows 桌面包。下载界面顶部也有「项目总览」返回入口。总览不会自动部署服务器或启动已下载的 EXE。
+
+## 三种运行方式
+
+三种模式共用 `app/` 的解析、下载和网页，不需要切换 Git 分支。
+
+| 使用方式 | 入口 | 默认数据目录 |
+| --- | --- | --- |
+| 本机日常使用 | 双击 `启动.bat` 或 `python run.py` | 项目目录 |
+| 服务器网页 | `python run.py --mode server` 或 Docker Compose | 源码默认项目目录；容器 `/data` |
+| 桌面软件 | 完整解压 `dist/Freddeazy-Windows-x64.zip`，运行 `Freddeazy.exe` | `%LOCALAPPDATA%/Freddeazy` |
+
+本机和桌面默认仅监听 `127.0.0.1`；服务器模式不打开浏览器，需设置访问密钥，网页通过登录使用。三种模式均可通过 `FREDDEAZY_DATA_DIR` 或 `--data-dir` 指定 Cookie 和临时下载数据的位置。
+
+详细启动、部署、数据迁移和维护方式见 [三种模式说明](docs/RUN_MODES.md)，桌面构建和静态软件下载页见 [发行说明](docs/DISTRIBUTION.md)。`website/` 是独立静态展示页，实际在线下载服务由服务器模式提供。
+
+共用功能只改一处；服务器重新部署、桌面重新打包后才会更新。Git 分支和 worktree 用于临时开发，不作为三种模式的长期维护副本。
+
+## B站下载修复
+
+2026-10-17：补上官方备用媒体节点回退和有界分段下载，排查及原链接验证见 [BILIBILI_DOWNLOAD_FIX.md](BILIBILI_DOWNLOAD_FIX.md)。
 
 ## 当前状态
+
+2026-10-16：已统一三种运行入口，100 项 Python 回归和 4 项官网测试通过；实际下载、网页登录及新桌面包验收见 [统一模式验收](docs/MODE_VALIDATION.md)。以下为此前平台样本记录。
 
 2026-10-12：53 项后端回归测试通过。YouTube、B站、Instagram、X 的此前公开样本通过完整 HTTP 下载；本轮抖音、快手的视频、MP3、静音与网页实际下载入口均通过。快手公开图集的 4 张图片也通过完整下载及图像检查。样本通过不代表所有链接或长期稳定性已验证。
 
@@ -27,7 +53,7 @@ python run.py
 
 默认地址 http://127.0.0.1:8000；被占用时启动器寻找空闲端口，以启动输出为准。旧进程需要关闭后重启才能加载新代码，不按端口强制结束其他进程。
 
-默认仅允许本机访问。ORBIT_API_KEY 可启用 API 密钥检查，客户端通过 X-API-Key 发送；现有网页没有远程密钥输入流程。公网和 Docker 尚未验收，请使用本机启动作为本轮基线。
+默认仅允许本机访问。服务器模式必须设置 `ORBIT_API_KEY`，网页在 `/login` 输入访问密钥；脚本客户端也可通过 `X-API-Key` 发送。服务器入口与容器配置共用同一个应用；本机测试不等同于公网或 Docker 实际部署验收。
 
 ## 下载行为
 
@@ -43,12 +69,14 @@ python run.py
 ## 验证与维护
 
 ```powershell
-python -m unittest discover -s tests -p test_backend.py -q
+python -m unittest discover -s tests -p "test_*.py" -q
+node --test tests/test_website.cjs
+python scripts/verify_modes.py
 python tests/acceptance_http.py
 python tests/acceptance_domestic_video.py
 python tests/domestic_acceptance_http.py
 ```
 
-第二条启动独立测试服务并实际下载公开样本，结果保存为 ACCEPTANCE_HTTP.json，视频放在 validation_http/。需要可访问目标平台的网络。
+`verify_modes.py` 检查三种入口、网页登录和新构建的桌面包，完整下载 TikTok、Reddit 样本，报告保存在 `validation_modes/report.json`。先构建桌面包，或传 `--skip-frozen` 仅检查源码入口。`acceptance_http.py` 的独立历史样本报告保存在 ACCEPTANCE_HTTP.json。真实下载验证需要可访问目标平台的网络。
 
 /api/jobs 支持创建、查询及取消任务。Cobalt 风格接口仅是部分适配，未完成官方客户端兼容验收。运行期间不自动升级依赖，停服升级后应重新验证。旧 audit_checks.py 等探针针对旧接口，不能代替当前测试。
