@@ -49,23 +49,23 @@ class TikTokUpgradeTests(unittest.TestCase):
             self.assertIs(TikTokBrowserIE()._real_extract(self.URL), media)
 
     def test_mp3_uses_video_audio_instead_of_shorter_music_track(self):
-        captured = {}
-        def capture(options):
-            captured.update(options)
-            raise RuntimeError('stop before network')
-        with tempfile.TemporaryDirectory() as folder, patch.object(dm, 'TEMP_DIR', Path(folder)), \
-                patch.object(dm, 'SecureYoutubeDL', side_effect=capture):
-            with self.assertRaisesRegex(RuntimeError, '下载任务失败'):
-                dm._sync_download(self.URL, str(Path(folder)/'audio.%(ext)s'), is_audio=True, platform='tiktok')
         music = {'format_id':'short-music','url':'https://public.example/music.mp3',
                  'ext':'mp3','vcodec':'none','acodec':'mp3','duration':12}
         video = {'format_id':'full-video','url':'https://public.example/video.mp4',
                  'ext':'mp4','vcodec':'h264','acodec':'aac','duration':27}
-        with yt_dlp.YoutubeDL({'quiet':True}) as ydl:
-            select = ydl.build_format_selector(captured['format'])
-            ctx = {'formats':[music, video], 'has_merged_format':True, 'incomplete_formats':False}
-            self.assertEqual([f['format_id'] for f in select(ctx)], ['full-video'])
-            self.assertEqual([f['format_id'] for f in select(dict(ctx, formats=[music],has_merged_format=False))], ['short-music'])
+        for formats, expected in (([music,video],'full-video'),([music],'short-music')):
+            chosen=[]
+            def capture(info):
+                chosen.append(info['format_id'])
+                raise RuntimeError('stop before media network')
+            fixture={'id':'fixture','title':'fixture','formats':formats}
+            with tempfile.TemporaryDirectory() as folder, patch.object(dm,'TEMP_DIR',Path(folder)), \
+                    patch.object(dm.SecureYoutubeDL,'extract_info',return_value=fixture), \
+                    patch.object(yt_dlp.YoutubeDL,'process_info',side_effect=capture):
+                with self.assertRaisesRegex(RuntimeError,'下载任务失败'):
+                    dm._sync_download(self.URL,str(Path(folder)/'audio.%(ext)s'),is_audio=True,platform='tiktok')
+            self.assertEqual(chosen,[expected])
+
 
 
 if __name__ == '__main__':
