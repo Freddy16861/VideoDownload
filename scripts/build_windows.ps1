@@ -36,15 +36,20 @@ try {
     $Components += (& $BuildPython -c "import subprocess,sys; p=subprocess.run([sys.argv[1],'-L'],capture_output=True,text=True); print(p.stdout+p.stderr); sys.exit(p.returncode)" $Ffmpeg)
     $Components += "Node.js bundled license is in licenses/Node-LICENSE.txt."
     $Components += "Release review: provide complete corresponding FFmpeg source for this exact build before public distribution."
+    function Copy-LicenseIfChanged([string]$Source, [string]$Destination) {
+        if ((Test-Path -LiteralPath $Destination) -and
+            ([IO.File]::ReadAllText($Source).Replace("`r`n", "`n") -eq [IO.File]::ReadAllText($Destination).Replace("`r`n", "`n"))) { return }
+        Copy-Item -LiteralPath $Source -Destination $Destination -Force
+    }
     $NodeLicense = Join-Path (Split-Path -Parent (Get-Command node.exe).Source) "LICENSE"
     if (Test-Path -LiteralPath $NodeLicense) {
-        Copy-Item -LiteralPath $NodeLicense -Destination (Join-Path $ProjectRoot "licenses\Node-LICENSE.txt") -Force
+        Copy-LicenseIfChanged $NodeLicense (Join-Path $ProjectRoot "licenses\Node-LICENSE.txt")
     } else {
         $NodeVersion = (& node --version).Trim()
         if ($NodeVersion -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Unexpected Node.js version" }
         Invoke-WebRequest -UseBasicParsing -Uri ("https://raw.githubusercontent.com/nodejs/node/" + $NodeVersion + "/LICENSE") -OutFile (Join-Path $ProjectRoot "licenses\Node-LICENSE.txt")
     }
-    & $BuildPython -c "import pathlib,shutil,sys; shutil.copy2(pathlib.Path(sys.base_prefix)/'LICENSE.txt',pathlib.Path('licenses')/'Python-LICENSE.txt')"
+    & $BuildPython -c "import pathlib,shutil,sys; source=pathlib.Path(sys.base_prefix)/'LICENSE.txt'; dest=pathlib.Path('licenses')/'Python-LICENSE.txt'; shutil.copy2(source,dest) if not dest.exists() or source.read_text(encoding='utf-8')!=dest.read_text(encoding='utf-8') else None"
     if ($LASTEXITCODE -ne 0) { throw "Python runtime license collection failed" }
     New-Item -ItemType Directory -Force -Path (Join-Path $ProjectRoot 'build') | Out-Null
     & $BuildPython -c "import json,pathlib; from app.version import build_info; pathlib.Path('build/build-info.json').write_text(json.dumps(build_info()),encoding='utf-8')"
