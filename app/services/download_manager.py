@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -226,12 +227,55 @@ class ManagedFileResponse(FileResponse):
                 _last_access[self._leased_path.name]=time.time()
             release_file_lease(self._leased_path)
 
+def _owned_transcode_tree(folder):
+    """Inspect only our orphan candidates; never follow a symlink or junction."""
+    root=TEMP_DIR.resolve()
+    if (not folder.name.startswith('orbit-transcode-') or folder.is_symlink()
+            or folder.is_junction() or folder.resolve().parent != root):
+        return None
+    records=[]
+    def visit(path):
+        if path.is_symlink() or path.is_junction() or not path.resolve().is_relative_to(root):
+            raise ValueError('linked cache entry')
+        records.append((path,generation(path)))
+        if path.is_dir():
+            for child in path.iterdir():visit(child)
+    try:
+        visit(folder)
+        size=sum(g[2] for path,g in records if path.is_file())
+        modified=max(g[1]/1e9 for _,g in records)
+        return size,modified,records
+    except (OSError,ValueError):
+        return None
+
+def _remove_orphan_transcode(folder, records):
+    # The caller holds _state_lock, also used when acquiring storage ownership.
+    if folder.name in _storage_reservations or is_file_active(folder):return False
+    if folder.resolve().parent != TEMP_DIR.resolve() or not folder.name.startswith('orbit-transcode-'):return False
+    try:
+        if any(generation(path)!=expected for path,expected in records):return False
+        if _owned_transcode_tree(folder) is None:return False
+        shutil.rmtree(folder)
+        return True
+    except OSError:
+        return False
+
+
 def purge_expired_temp_files(max_age_seconds=600, max_dir_size_mb=None):
     limit = max_dir_size_mb * 1024 * 1024 if max_dir_size_mb is not None else MAX_DISK_BYTES
     with _state_lock:
         files = []
+        directories = []
         for p in TEMP_DIR.iterdir():
-            if not p.is_file():
+            if p.is_dir():
+                tree=_owned_transcode_tree(p)
+                if tree:
+                    size,modified,records=tree
+                    if time.time()-modified>max_age_seconds and _remove_orphan_transcode(p,records):
+                        continue
+                    directories.append((p,modified,size,records))
+                continue
+            if not p.is_file() or p.is_symlink():
                 continue
             try:
                 s = p.stat()
@@ -248,7 +292,12 @@ def purge_expired_temp_files(max_age_seconds=600, max_dir_size_mb=None):
         for name in list(_last_access):
             if not (TEMP_DIR/name).exists():
                 _last_access.pop(name,None)
-        total = sum(size for _, _, size in files)
+        total = sum(size for _, _, size in files)+sum(item[2] for item in directories)
+        for folder,modified,size,records in sorted(directories,key=lambda item:item[1]):
+            if total<=limit:break
+            # Avoid the interval between directory creation and lease acquisition.
+            if time.time()-modified>60 and _remove_orphan_transcode(folder,records):
+                total-=size
         for p, _, size in sorted(files, key=lambda item: item[1]):
             if total <= limit:
                 break
@@ -263,6 +312,7 @@ def start_temp_cleaner():
     if _cleaner and _cleaner.is_alive():
         return
     _cleaner_stop.clear()
+    purge_expired_temp_files()
     def run():
         while not _cleaner_stop.wait(30):
             purge_expired_temp_files()
