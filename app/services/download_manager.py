@@ -24,6 +24,7 @@ MAX_BYTES = int(os.getenv('MAX_DOWNLOAD_BYTES', str(512 * 1024 * 1024)))
 MAX_DISK_BYTES = int(os.getenv('MAX_TEMP_BYTES', str(2 * 1024 * 1024 * 1024)))
 MAX_SECONDS = 600
 _inflight_tasks = {}
+_inflight_waiters = {}
 _inflight_lock = asyncio.Lock()
 _state_lock = threading.RLock()
 _active_file_leases = {}
@@ -503,7 +504,7 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
         with _state_lock:
             _active_prefixes.discard(prefix)
 
-async def prepare_download(url, title, quality='1080', is_audio=False, platform='generic', muted=False):
+async def prepare_download(url, title, quality='1080', is_audio=False, platform='generic', muted=False, *, cancel_when_unused=False):
     key = _get_cache_key(url, quality, is_audio, muted, platform)
     with _state_lock:
         cached = _cache.get(key)
@@ -536,5 +537,24 @@ async def prepare_download(url, title, quality='1080', is_audio=False, platform=
             # Observe shared-task errors even if every caller disconnected.
             task.add_done_callback(lambda done:done.exception() if not done.cancelled() else None)
             _inflight_tasks[key] = task
-    # One disconnected caller must not cancel a shared download.
-    return await asyncio.shield(task)
+        _inflight_waiters[task] = _inflight_waiters.get(task, 0) + 1
+    cancelled = False
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        cancelled = True
+        raise
+    finally:
+        async def detach():
+            # Keep new callers out while the last cancelled consumer drains the
+            # old worker. A retry must not attach to a terminating generation.
+            async with _inflight_lock:
+                remaining = _inflight_waiters.get(task, 1) - 1
+                if remaining:
+                    _inflight_waiters[task] = remaining
+                else:
+                    _inflight_waiters.pop(task, None)
+                    if cancelled and cancel_when_unused and not task.done():
+                        await asyncio.to_thread(cancel_download, key)
+                        await asyncio.gather(task, return_exceptions=True)
+        await asyncio.shield(detach())

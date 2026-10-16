@@ -284,7 +284,7 @@ class JobTests(unittest.IsolatedAsyncioTestCase):
             result=await jobs.create_job('https://public.example/a','title','360',False)
             await asyncio.sleep(0)
             result=await jobs.cancel_job(result['id'])
-            self.assertEqual(result['status'],'cancelled');stop.assert_called_once()
+            self.assertEqual(result['status'],'cancelled');stop.assert_not_called()
 
 class WorkerTests(unittest.TestCase):
     def test_same_resolution_prefers_reported_bitrate(self):

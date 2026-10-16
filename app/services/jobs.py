@@ -38,7 +38,7 @@ async def create_job(url,title,quality,is_audio,muted=False):
     _jobs[identifier]=job
     async def run():
         try:
-            path=await dm.prepare_download(url,title,quality,is_audio,platform,muted)
+            path=await dm.prepare_download(url,title,quality,is_audio,platform,muted,cancel_when_unused=True)
             job.update(status='ready',path=path,filename=dm.sanitize_filename(title)+Path(path).suffix,
                        bytes=Path(path).stat().st_size,download_url='/api/file/'+Path(path).name+'?filename='+quote(dm.sanitize_filename(title)+Path(path).suffix))
         except asyncio.CancelledError:
@@ -52,7 +52,6 @@ async def create_job(url,title,quality,is_audio,muted=False):
 async def cancel_job(job_id):
     job=_jobs[job_id]
     if job['status']=='running':
-        await asyncio.to_thread(dm.cancel_download,job['key'])
         job['task'].cancel()
         await asyncio.gather(job['task'],return_exceptions=True)
         job['status']='cancelled'
