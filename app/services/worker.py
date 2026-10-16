@@ -2,6 +2,7 @@
 import json
 import sys
 from app.services.download_manager import _sync_download
+from app.services.errors import classify
 
 def main():
     if hasattr(sys.stdout,'reconfigure'):
@@ -12,7 +13,7 @@ def main():
         path = _sync_download(**payload)
         print(json.dumps({'path':path}), flush=True)
     except Exception as exc:
-        print(str(exc), file=sys.stderr, flush=True)
+        print(json.dumps({'error': classify(exc).public()}), flush=True)
         raise SystemExit(1)
 
 

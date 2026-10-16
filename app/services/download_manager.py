@@ -14,6 +14,7 @@ from starlette.responses import FileResponse
 from app.config import BASE_DIR, DATA_DIR, COOKIE_FILES, DEFAULT_UA
 from app.runtime import worker_command
 from app.services.safe_http import SecureYoutubeDL
+from app.services.errors import classify, DownloadFailure
 
 TEMP_DIR = DATA_DIR / 'temp_downloads'
 TEMP_DIR.mkdir(exist_ok=True)
@@ -132,7 +133,13 @@ def _run_worker(url, output_path, quality, is_audio, platform, muted):
                     error_log.seek(0,2)
                     error_log.seek(max(0,error_log.tell()-4096))
                     detail=error_log.read().decode('utf-8',errors='replace')[-1200:]
-                raise RuntimeError(detail.strip() or '下载任务失败')
+                try:
+                    failure = json.loads(stdout).get('error')
+                except (ValueError, TypeError):
+                    failure = None
+                if isinstance(failure, dict):
+                    raise DownloadFailure.from_public(failure)
+                raise classify(RuntimeError(detail.strip() or '下载任务失败'))
             result = Path(json.loads(stdout)['path']).resolve()
             if result.parent != TEMP_DIR.resolve() or not result.is_file():
                 raise RuntimeError('下载任务未生成有效结果')

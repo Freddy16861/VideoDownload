@@ -36,3 +36,4 @@ class ParsedResult(BaseModel):
     default_filename: str = "video.mp4"
     original_url: Optional[str] = None
     error: Optional[str] = None
+    error_info: Optional[dict] = None

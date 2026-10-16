@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import quote
 from app.extractors.router import detect_platform
 from app.services import download_manager as dm
+from app.services.errors import classify
 
 _jobs = {}
 MAX_JOBS = 64
@@ -39,7 +40,8 @@ async def create_job(url,title,quality,is_audio,muted=False):
         except asyncio.CancelledError:
             job['status']='cancelled'
         except Exception as exc:
-            job.update(status='error',error=str(exc)[:600])
+            failure=classify(exc)
+            job.update(status='error',error=str(failure),error_info=failure.public())
     job['task']=asyncio.create_task(run())
     return snapshot(identifier)
 

@@ -1,0 +1,97 @@
+"""Stable public errors. Upstream text is evidence for classification, never UI output."""
+import errno
+import re
+import subprocess
+
+# message, action, retryable, HTTP status
+ERRORS = {
+    'network': ('下载连接中断或暂时无法连接', '检查网络后重试', True, 502),
+    'rate_limited': ('平台暂时限制请求频率', '稍候再试，避免连续提交', True, 429),
+    'source_expired': ('媒体地址已失效', '重新解析原作品链接后下载', True, 502),
+    'access_denied': ('平台拒绝访问此内容', '确认作品可访问；需要登录时检查平台 Cookie', False, 403),
+    'login_required': ('此内容需要登录或访问权限', '检查平台账号权限及 Cookie 有效期', False, 403),
+    'unavailable': ('作品不存在或当前不可用', '在原平台确认作品状态', False, 404),
+    'quality_unavailable': ('源视频没有所选画质', '重新解析并选择实际可用画质', False, 422),
+    'storage': ('临时存储空间不足或文件无法写入', '释放磁盘空间并检查目录权限后重试', False, 507),
+    'size_limit': ('文件超过下载大小限制', '选择较低画质或调整下载限制', False, 413),
+    'timeout': ('下载或处理超过时间限制', '检查网络，或选择较低画质后重试', True, 504),
+    'cancelled': ('下载已取消', '需要时可重新下载', False, 409),
+    'unsafe_url': ('链接未通过公开地址安全检查', '使用原平台的公开 HTTP/HTTPS 链接', False, 403),
+    'dependency': ('运行所需工具缺失', '检查 FFmpeg、ffprobe 和 Node 安装或更换完整桌面包', False, 503),
+    'integrity': ('媒体文件不完整或内容校验失败', '重新下载；再次失败时复制诊断信息', False, 502),
+    'processing': ('音视频处理失败', '尝试原视频模式；再次失败时复制诊断信息', False, 502),
+    'busy': ('下载任务繁忙', '等待已有任务结束后重试', True, 429),
+    'file_expired': ('已准备的文件已过期', '重新下载以生成文件', True, 410),
+    'unknown': ('下载任务失败', '重试；再次失败时复制诊断信息', False, 500),
+}
+PHASES = {'waiting','extracting','downloading','processing','validating','transfer'}
+
+class DownloadFailure(RuntimeError):
+    def __init__(self, code='unknown', phase='downloading'):
+        self.code = code if code in ERRORS else 'unknown'
+        self.phase = phase if phase in PHASES else 'downloading'
+        super().__init__(ERRORS[self.code][0])
+
+    def public(self):
+        message, action, retryable, _ = ERRORS[self.code]
+        return dict(code=self.code, phase=self.phase, message=message,
+                    action=action, retryable=retryable)
+
+    @property
+    def http_status(self):
+        return ERRORS[self.code][3]
+
+    @classmethod
+    def from_public(cls, value):
+        return cls(value.get('code'), value.get('phase'))
+
+def classify(error, phase='downloading'):
+    if isinstance(error, DownloadFailure):
+        return error
+    chain, seen = [], set()
+    current = error
+    while isinstance(current, BaseException) and id(current) not in seen:
+        seen.add(id(current)); chain.append(current)
+        current = current.__cause__ or current.__context__
+    # yt-dlp stores its original exception separately.
+    for item in list(chain):
+        info = getattr(item, 'exc_info', None)
+        if isinstance(info, tuple) and len(info)>1 and isinstance(info[1], BaseException):
+            chain.append(info[1])
+    text = str(error).lower()
+    statuses = [getattr(x, 'status', None) or getattr(x, 'code', None) for x in chain]
+    if any(type(x).__name__ == 'UnsafeURL' for x in chain) or 'private destination' in text or 'private or invalid' in text:
+        code = 'unsafe_url'
+    elif any(isinstance(x, OSError) and x.errno in (errno.ENOSPC,errno.EACCES,errno.EROFS) for x in chain) or any(x in text for x in ('存储','磁盘','no space left','permission denied')):
+        code = 'storage'
+    elif any(x in text for x in ('取消','cancelled','canceled')):
+        code = 'cancelled'
+    elif any(isinstance(x, FileNotFoundError) for x in chain) or any(x in text for x in ('ffmpeg not found','ffprobe not found','node not found')):
+        code = 'dependency'
+    elif any(x in text for x in ('画质','requested format is not available')):
+        code = 'quality_unavailable'
+    elif any(x in text for x in ('超过大小','文件过大','max-filesize')):
+        code = 'size_limit'
+    elif phase == 'validating' or any(x in text for x in ('不完整','未生成完整','未生成有效','不含视频轨','静音处理未完成','未生成正确的 mp3')):
+        code = 'integrity'
+    elif any(x in text for x in ('postprocessing','转码失败','封装失败')):
+        code = 'processing'
+    elif any(x in text for x in ('sign in','login required','需要登录','private video','members-only','cookie 文件')):
+        code = 'login_required'
+    elif 429 in statuses or re.search(r'(?:http(?: error)?[: ]+|status[: =]+)429\b',text):
+        code = 'rate_limited'
+    elif 410 in statuses or 'url has expired' in text or 'signature has expired' in text or re.search(r'http(?: error)?[: ]+410\b',text):
+        code = 'source_expired'
+    elif 403 in statuses or re.search(r'http(?: error)?[: ]+403\b',text):
+        code = 'access_denied'
+    elif 404 in statuses or re.search(r'http(?: error)?[: ]+404\b',text):
+        code = 'unavailable'
+    elif any(isinstance(x, subprocess.TimeoutExpired) for x in chain) or '超过时间限制' in text:
+        code = 'timeout'
+    elif any(isinstance(x,(TimeoutError,ConnectionError)) for x in chain) or any(type(x).__name__ in ('TransportError','ReadTimeout','ConnectionError') for x in chain) or any(x in text for x in ('remote end closed','connection reset','connection aborted','timed out','bytes read','did not get any data','response ended before')) or any(isinstance(s,int) and 500<=s<=599 for s in statuses) or re.search(r'http(?: error)?[: ]+5[0-9]{2}\b',text):
+        code = 'network'
+    elif '繁忙' in text or '任务记录已满' in text:
+        code = 'busy'
+    else:
+        code = 'unknown'
+    return DownloadFailure(code,phase)

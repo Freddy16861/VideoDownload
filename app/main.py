@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from typing import Optional
 
 from app.config import STATIC_DIR
+from app.services.errors import classify, DownloadFailure
 from app.access import access_control, router as access_router
 from app.project import router as project_router
 from app.extractors.base import ParsedResult
@@ -81,6 +82,10 @@ async def api_detect(payload: ParseRequest):
 @app.post("/api/parse")
 async def api_parse(payload: ParseRequest):
     result = await route_and_parse(payload.url)
+    if result.status != 'ok':
+        failure=classify(RuntimeError(result.error or ''), 'extracting')
+        result.error=str(failure)
+        result.error_info=failure.public()
     return result
 
 @app.post('/api/jobs', status_code=202)
@@ -93,7 +98,7 @@ async def api_create_job(payload: PrepareRequest):
     try:
         return await create_job(url,payload.title or 'video',payload.quality or '1080',payload.is_audio or False,payload.mute)
     except RuntimeError as exc:
-        raise HTTPException(status_code=429,detail=str(exc))
+        raise HTTPException(status_code=429,detail=classify(exc).public())
 
 @app.get('/api/jobs/{job_id}')
 async def api_job_status(job_id:str):
@@ -150,7 +155,8 @@ async def api_prepare(payload: PrepareRequest):
             "download_url": f"/api/file/{token}?filename={urllib.parse.quote(filename)}"
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"下载转码失败: {e}")
+        failure=classify(e)
+        raise HTTPException(status_code=failure.http_status, detail=failure.public())
 
 @app.get("/api/file/{token}")
 async def api_get_prepared_file(
@@ -207,7 +213,8 @@ async def api_download(
             media_type=media_type
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"下载转码失败: {e}")
+        failure=classify(e)
+        raise HTTPException(status_code=failure.http_status, detail=failure.public())
 
 # Cobalt v10 / v11 compatible endpoints (POST / and POST /api/json)
 @app.post("/")

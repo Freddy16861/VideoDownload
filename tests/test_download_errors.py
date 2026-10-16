@@ -1,0 +1,40 @@
+import asyncio
+import errno
+import json
+import unittest
+from unittest.mock import patch
+from app.services.errors import classify, DownloadFailure
+from app.services import jobs
+
+class ErrorTests(unittest.TestCase):
+    def test_categories_and_no_speculation_from_403(self):
+        cases = [('HTTP Error 429','rate_limited'),('HTTP Error 403','access_denied'),
+                 ('HTTP Error 410','source_expired'),('HTTP Error 404','unavailable'),
+                 ('Postprocessing: conversion failed','processing'),('Remote end closed connection','network'),
+                 ('requested format is not available','quality_unavailable'),('下载已取消','cancelled')]
+        for text, code in cases:
+            with self.subTest(text=text): self.assertEqual(classify(RuntimeError(text)).code, code)
+
+    def test_typed_disk_and_phase_failures(self):
+        self.assertEqual(classify(OSError(errno.ENOSPC,'disk')).code,'storage')
+        self.assertEqual(classify(ValueError('invalid json'),'validating').code,'integrity')
+        from app.services.safe_http import UnsafeURL
+        self.assertEqual(classify(UnsafeURL('http error 503')).code,'unsafe_url')
+
+    def test_public_output_has_no_upstream_secrets(self):
+        payload=classify(RuntimeError('HTTP Error 403 https://user:pass@cdn.example/v?token=secret Cookie: secret')).public()
+        text=json.dumps(payload)
+        self.assertNotIn('secret',text); self.assertNotIn('cdn.example',text)
+        self.assertEqual(DownloadFailure.from_public(payload).public(),payload)
+
+class JobErrors(unittest.IsolatedAsyncioTestCase):
+    async def test_job_keeps_string_and_adds_safe_metadata(self):
+        with patch.object(jobs.dm,'prepare_download',side_effect=RuntimeError('HTTP Error 429 https://secret')):
+            job=await jobs.create_job('https://public.example/v','video','720',False)
+            await jobs._jobs[job['id']]['task']
+            result=jobs.snapshot(job['id'])
+        self.assertEqual(result['status'],'error')
+        self.assertIsInstance(result['error'],str)
+        self.assertEqual(result['error_info']['code'],'rate_limited')
+        self.assertNotIn('secret',json.dumps(result))
+        jobs._jobs.pop(job['id'])
