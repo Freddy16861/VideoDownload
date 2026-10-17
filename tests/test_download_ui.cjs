@@ -12,3 +12,5 @@ test('diagnostics cannot copy URLs, cookies, signed query or raw errors',()=>{
  const text=ui.diagnostic({url:'https://secret?token=secret',error:'Cookie: secret',headers:{Cookie:'secret'},jobId:'job',mode:'video',quality:'720',errorInfo:{code:'network',phase:'downloading',message:'secret'}},{revision:'abc',dirty:false},'test');
  assert.doesNotMatch(text,/secret|Cookie|https/);assert.equal(JSON.parse(text).revision,'abc');
 });
+
+test('resource admission wait is visible',()=>assert.match(ui.progress({phase:'waiting_resources'}),/等待临时存储资源/));

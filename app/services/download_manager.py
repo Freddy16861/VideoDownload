@@ -45,8 +45,9 @@ def reserve_storage(prefix, amount):
     with _state_lock:
         occupied = 0
         for p in TEMP_DIR.rglob('*'):
-            if p.is_file() and not any(k in str(p) for k in _storage_reservations):
-                occupied += p.stat().st_size
+            if p.is_file() and not any(p.relative_to(TEMP_DIR).parts[0].startswith(k) for k in _storage_reservations):
+                try:occupied += p.stat().st_size
+                except FileNotFoundError:pass
         if occupied + sum(value for key,value in _storage_reservations.items() if key!=prefix) + amount > MAX_DISK_BYTES:
             raise RuntimeError('临时存储预算不足，请稍后重试')
         _storage_reservations[prefix] = amount
@@ -193,6 +194,9 @@ def _run_worker(url, output_path, quality, is_audio, platform, muted):
                 if isinstance(failure, dict):
                     raise DownloadFailure.from_public(failure)
                 raise classify(RuntimeError(detail.strip() or '下载任务失败'))
+            used=_worker_used_bytes(prefix)
+            with _state_lock:reserved=_storage_reservations.get(prefix,0)
+            if reserved and used>reserved:_reserve_with_margin(prefix,used)
             result = Path(json.loads(stdout)['path']).resolve()
             if result.parent != TEMP_DIR.resolve() or not result.is_file():
                 raise RuntimeError('下载任务未生成有效结果')
@@ -472,7 +476,11 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
         if (data.get('downloaded_bytes') or 0) > MAX_BYTES or (data.get('total_bytes') or 0) > MAX_BYTES:
             raise RuntimeError('文件超过大小限制')
         files = [p for p in TEMP_DIR.rglob('*') if p.is_file()]
-        if sum(p.stat().st_size for p in files if p.exists()) > MAX_DISK_BYTES:
+        disk_used=0
+        for path in files:
+            try:disk_used+=path.stat().st_size
+            except FileNotFoundError:pass
+        if disk_used > MAX_DISK_BYTES:
             raise RuntimeError('临时存储已满，请稍后重试')
         if time.monotonic()-last_progress[0]>0.25 or data.get('status')=='finished':
             total=data.get('total_bytes') or data.get('total_bytes_estimate')

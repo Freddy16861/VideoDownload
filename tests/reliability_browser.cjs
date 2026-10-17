@@ -18,15 +18,15 @@ const fs=require('node:fs');const path=require('node:path');const assert=require
   await page.route('**/api/jobs/*',route=>{
    const id=route.request().url().split('/').pop(),j=jobs[id];if(route.request().method()==='DELETE'){j.cancelled=true;return route.fulfill({json:{id,status:'cancelled'}});}
    j.ticks++;if(id==='4'&&dropQueries)return route.abort();if(id==='6')return route.fulfill({status:404,json:{detail:'任务不存在或已过期'}});
-   let data={id,platform:'bilibili',status:'running',progress:{phase:'switching_source',retry_in_seconds:2}};
-   if(j.cancelled)data.status='cancelled';else if(id==='1'&&j.ticks>2)data={id,status:'error',error:'下载连接中断',error_info:{code:'network',phase:'downloading',message:'下载连接中断',action:'检查网络后重试'}};
+   let data={id,platform:'bilibili',status:'running',progress:{phase:id==='1'&&j.ticks===1?'waiting_resources':'switching_source',retry_in_seconds:2}};
+   if(j.cancelled)data.status='cancelled';else if(id==='1'&&j.ticks>3)data={id,status:'error',error:'下载连接中断',error_info:{code:'network',phase:'downloading',message:'下载连接中断',action:'检查网络后重试'}};
    else if(['2','3','4'].includes(id))data={id,status:'ready',filename:'sample.mp4',bytes:8,download_url:'/api/file/'+(id==='2'?'expired':'valid')+'.mp4'};
    return route.fulfill({json:data});
   });
   await page.route('**/api/file/expired.mp4',route=>route.fulfill({status:404,json:{detail:{code:'file_expired',phase:'transfer',message:'文件已过期',action:'重新下载以生成文件'}}}));
   const media=path.join(out,'data','temp_downloads','valid.mp4');fs.mkdirSync(path.dirname(media),{recursive:true});fs.writeFileSync(media,'media-ok');
   await page.locator('#urlInput').fill('https://www.bilibili.com/video/fixture');await page.locator('#btnSubmit').click();await page.locator('#resultCard').waitFor();await page.locator('#btnDownload').click();
-  const row=page.locator('.queue-item').first();await row.locator('.queue-status').filter({hasText:'切换备用线路'}).waitFor();checks.push('recovery phase visible');
+  const row=page.locator('.queue-item').first();await row.locator('.queue-status').filter({hasText:'等待临时存储资源'}).waitFor();checks.push('resource wait visible');await row.locator('.queue-status').filter({hasText:'切换备用线路'}).waitFor();checks.push('recovery phase visible');
   await row.locator('.queue-status').filter({hasText:'检查网络后重试'}).waitFor();await row.getByRole('button',{name:'复制诊断信息'}).click();const diagnostic=await page.evaluate(()=>navigator.clipboard.readText());assert.equal(JSON.parse(diagnostic).code,'network');assert(!diagnostic.includes('https://'));checks.push('safe diagnostic clipboard');
   await row.getByRole('button',{name:'重新下载'}).click();await row.getByRole('button',{name:'保存文件'}).waitFor();await row.getByRole('button',{name:'保存文件'}).click();await row.locator('.queue-status').filter({hasText:'文件已过期'}).waitFor();checks.push('expired file offers regeneration');
   await row.getByRole('button',{name:'重新下载'}).click();await row.getByRole('button',{name:'保存文件'}).waitFor();const download=page.waitForEvent('download');await row.getByRole('button',{name:'保存文件'}).click();await (await download).saveAs(path.join(out,'saved.mp4'));checks.push('browser save after retry');
