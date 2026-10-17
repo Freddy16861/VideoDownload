@@ -91,3 +91,18 @@ worker.main()
                 for future in futures:self.assertTrue(Path(future.result(timeout=10)).is_file())
             self.assertFalse(dm._storage_reservations)
             self.assertFalse(list(root.glob('*.storage-*.json')))
+
+class AtomicStorageSnapshotTests(unittest.TestCase):
+    def test_transient_windows_reader_lock_does_not_abort_admission(self):
+        import os
+        from app.services.storage_admission import atomic_json
+        original=os.replace;attempts=[]
+        def replace(source,target):
+            attempts.append(1)
+            if len(attempts)==1:raise PermissionError('reader still owns snapshot')
+            return original(source,target)
+        with tempfile.TemporaryDirectory() as folder,patch('app.services.storage_admission.os.replace',side_effect=replace),patch('app.services.storage_admission.time.sleep'):
+            target=Path(folder)/'grant.json'
+            atomic_json(target,{'id':'fixture'})
+            self.assertEqual(json.loads(target.read_text()),{'id':'fixture'})
+            self.assertEqual(len(attempts),2)

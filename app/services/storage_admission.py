@@ -18,7 +18,15 @@ def requirement(caps, maximum, audio=False, muted=False):
 def atomic_json(path,value):
     temporary=path.with_suffix('.tmp')
     temporary.write_text(json.dumps(value),encoding='utf-8')
-    os.replace(temporary,path)
+    # A polling reader or antivirus may briefly deny replacement on Windows.
+    # Keep this bounded so the owner can still enforce the total task deadline.
+    for attempt in range(50):
+        try:
+            os.replace(temporary,path)
+            return
+        except PermissionError:
+            if attempt==49:raise
+            time.sleep(.02)
 
 
 class WorkerLease:
