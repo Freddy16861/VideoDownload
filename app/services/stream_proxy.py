@@ -7,11 +7,12 @@ import time
 import urllib.parse
 from pathlib import Path
 from fastapi import Response
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, JSONResponse
 from starlette.background import BackgroundTask
 from app.config import DEFAULT_UA
 from app.services.safe_http import safe_get, is_safe_url, UnsafeURL
 from app.services.download_manager import TEMP_DIR, storage_budget, _probe
+from app.services.errors import DownloadFailure, classify
 
 MAX_BYTES = int(os.getenv('MAX_DOWNLOAD_BYTES', str(512 * 1024 * 1024)))
 TRANSFER_TIMEOUT = 600
@@ -69,7 +70,7 @@ def _stream_with_ffmpeg(upstream_resp, cmd, cancel=None):
                 proc.wait(timeout=5)
             if proc.returncode:
                 log.seek(max(0, log.tell() - 4096))
-                raise RuntimeError('媒体转码失败: ' + log.read().decode('utf-8', errors='replace')[-800:])
+                raise DownloadFailure('processing','processing')
         if not output.exists() or not 0 < output.stat().st_size <= MAX_BYTES:
             raise RuntimeError('转码未生成有效文件或超过大小限制')
         _probe(output,audio=output.suffix=='.mp3',muted=output.suffix=='.mp4')
@@ -79,10 +80,13 @@ def _stream_with_ffmpeg(upstream_resp, cmd, cancel=None):
                     raise RuntimeError('输出已取消')
                 yield chunk
 
+def failure_response(failure,status=None):
+    return JSONResponse({'detail':failure.public(),'error':str(failure)},status_code=status or failure.http_status)
+
 async def stream_media(request, target_url, filename, referer='', mute=False):
     mute = mute is True
     if not _slots.acquire(blocking=False):
-        return Response('下载任务繁忙，请稍后重试', status_code=429)
+        return failure_response(DownloadFailure('busy','transfer'))
     upstream, iterator = None, None
     pending = None
     cancel = threading.Event()
@@ -118,11 +122,12 @@ async def stream_media(request, target_url, filename, referer='', mute=False):
         if upstream.status_code not in (200, 206):
             code = upstream.status_code if upstream.status_code in (403, 404, 410, 416, 429) else 502
             close()
-            return Response('媒体源拒绝访问或链接已失效，请重新解析', status_code=code)
+            category={403:'access_denied',404:'unavailable',410:'source_expired',416:'invalid_input',429:'rate_limited'}.get(code,'network')
+            return failure_response(DownloadFailure(category,'transfer'),code)
         length = int(upstream.headers.get('Content-Length', '0') or 0)
         if length > MAX_BYTES:
             close()
-            return Response('文件超过下载大小限制', status_code=413)
+            return failure_response(DownloadFailure('size_limit','transfer'))
         output_headers = {'Content-Disposition': f"attachment; filename=media; filename*=UTF-8''{urllib.parse.quote(filename)}"}
         if transform:
             audio = filename.lower().endswith('.mp3')
@@ -195,7 +200,7 @@ async def stream_media(request, target_url, filename, referer='', mute=False):
         raise
     except UnsafeURL:
         close()
-        return Response('禁止访问本地、内部或无效地址', status_code=403)
+        return failure_response(DownloadFailure('unsafe_url','transfer'))
     except Exception as exc:
         close()
-        return Response(f'下载处理失败: {str(exc)[:500]}', status_code=502)
+        return failure_response(classify(exc,'transfer'),502)
