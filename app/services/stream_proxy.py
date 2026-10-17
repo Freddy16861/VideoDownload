@@ -12,7 +12,8 @@ from starlette.background import BackgroundTask
 from app.config import DEFAULT_UA
 from app.services.safe_http import safe_get, is_safe_url, UnsafeURL
 from app.services.download_manager import TEMP_DIR, storage_budget, _probe
-from app.services.errors import DownloadFailure, classify
+from app.services.errors import DownloadFailure
+from app.diagnostics import record_failure
 
 MAX_BYTES = int(os.getenv('MAX_DOWNLOAD_BYTES', str(512 * 1024 * 1024)))
 TRANSFER_TIMEOUT = 600
@@ -26,6 +27,9 @@ class OwnedStreamingResponse(StreamingResponse):
     async def __call__(self,scope,receive,send):
         try:
             return await super().__call__(scope,receive,send)
+        except Exception as exc:
+            record_failure(exc, 'transfer')
+            raise
         finally:
             await asyncio.to_thread(self._closer)
 
@@ -81,6 +85,7 @@ def _stream_with_ffmpeg(upstream_resp, cmd, cancel=None):
                 yield chunk
 
 def failure_response(failure,status=None):
+    failure = record_failure(failure, 'transfer')
     return JSONResponse({'detail':failure.public(),'error':str(failure)},status_code=status or failure.http_status)
 
 async def stream_media(request, target_url, filename, referer='', mute=False):
@@ -203,4 +208,4 @@ async def stream_media(request, target_url, filename, referer='', mute=False):
         return failure_response(DownloadFailure('unsafe_url','transfer'))
     except Exception as exc:
         close()
-        return failure_response(classify(exc,'transfer'),502)
+        return failure_response(record_failure(exc,'transfer'),502)

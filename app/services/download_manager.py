@@ -615,7 +615,8 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
                 except OSError:pass
         for p in TEMP_DIR.glob(prefix + '_final.*'):
             p.unlink(missing_ok=True)
-        failure=classify(sys.exc_info()[1],phase[0])
+        from app.diagnostics import record_failure
+        failure=record_failure(sys.exc_info()[1],phase[0],{'platform':platform,'quality':quality,'worker_id':prefix})
         raise failure
     finally:
         with _state_lock:

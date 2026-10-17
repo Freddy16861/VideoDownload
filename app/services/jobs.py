@@ -7,6 +7,7 @@ from urllib.parse import quote
 from app.extractors.router import detect_platform
 from app.services import download_manager as dm
 from app.services.errors import classify, DownloadFailure
+from app.diagnostics import record_failure
 
 _jobs = {}
 MAX_JOBS = 64
@@ -14,7 +15,7 @@ MAX_JOBS = 64
 def snapshot(job_id):
     job=_jobs[job_id]
     if job['status']=='ready' and job.get('path') and not Path(job['path']).is_file():
-        failure=DownloadFailure('file_expired','transfer')
+        failure=record_failure(DownloadFailure('file_expired','transfer'), context={'task_id':job_id})
         job.update(status='error',error=str(failure),error_info=failure.public())
         job.pop('download_url',None)
     output={k:v for k,v in job.items() if k not in ('task','key','created','path')}
@@ -44,7 +45,7 @@ async def create_job(url,title,quality,is_audio,muted=False):
         except asyncio.CancelledError:
             job['status']='cancelled'
         except Exception as exc:
-            failure=classify(exc)
+            failure=record_failure(exc, context={'task_id':identifier,'platform':platform,'quality':quality})
             job.update(status='error',error=str(failure),error_info=failure.public())
     job['task']=asyncio.create_task(run())
     return snapshot(identifier)

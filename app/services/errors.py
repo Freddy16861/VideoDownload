@@ -38,8 +38,11 @@ class DownloadFailure(RuntimeError):
 
     def public(self):
         message, action, retryable, _ = ERRORS[self.code]
-        return dict(code=self.code, phase=self.phase, message=message,
-                    action=action, retryable=retryable)
+        result = dict(code=self.code, phase=self.phase, message=message,
+                      action=action, retryable=retryable)
+        if getattr(self, 'report_id', None):
+            result['report_id'] = self.report_id
+        return result
 
     @property
     def http_status(self):
@@ -47,7 +50,9 @@ class DownloadFailure(RuntimeError):
 
     @classmethod
     def from_public(cls, value):
-        return cls(value.get('code'), value.get('phase'))
+        failure = cls(value.get('code'), value.get('phase'))
+        failure.report_id = value.get('report_id')
+        return failure
 
 def classify(error, phase='downloading'):
     if isinstance(error, DownloadFailure):

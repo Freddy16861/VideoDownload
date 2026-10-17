@@ -57,3 +57,6 @@ Thumbs.db
 /dist/
 /desktop/vendor/
 /validation_modes/
+
+# Local private diagnostic reports
+/error_reports/

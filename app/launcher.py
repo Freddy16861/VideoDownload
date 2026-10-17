@@ -42,7 +42,7 @@ def bind_listener(host, port, fallback=False):
     raise last_error
 
 
-def main(argv=None, default_mode="local"):
+def _main(argv=None, default_mode="local"):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -66,6 +66,8 @@ def main(argv=None, default_mode="local"):
         parser.error("PORT 必须是整数")
     if not 0 <= port <= 65535:
         parser.error("端口必须在 0 到 65535 之间")
+    from app.diagnostics import install_hooks
+    install_hooks()
     configure_tools()
     tools = {name: shutil.which(name) for name in ("ffmpeg", "ffprobe", "node")}
     if args.diagnostics:
@@ -76,8 +78,7 @@ def main(argv=None, default_mode="local"):
         parser.error("服务器模式需设置 ORBIT_API_KEY，供网页登录和 API 访问使用")
     missing = [name for name, path in tools.items() if not path]
     if missing:
-        print("缺少运行组件：" + ", ".join(missing) + "。请安装组件或重新解压完整桌面包。")
-        return 1
+        raise RuntimeError("缺少运行组件：" + ", ".join(missing) + "。请安装组件或重新解压完整桌面包。")
     data_root().mkdir(parents=True, exist_ok=True)
     listener = bind_listener(host, port, fallback=args.mode == "local" and args.port is None)
     stop = threading.Event()
@@ -101,6 +102,15 @@ def main(argv=None, default_mode="local"):
         stop.set()
         listener.close()
     return 0
+
+
+def main(argv=None, default_mode="local"):
+    try:
+        return _main(argv, default_mode)
+    except Exception as exc:
+        from app.diagnostics import record_error, startup_prompt
+        startup_prompt(record_error(exc, phase='startup'))
+        return 1
 
 
 if __name__ == "__main__":
