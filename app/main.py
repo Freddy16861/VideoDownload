@@ -297,25 +297,17 @@ async def cobalt_compat(payload: CobaltRequest, request: Request):
         except ValueError:
             req_q = 1080
 
-    for f in video_fmts:
-        fq = int(f.quality) if (f.quality and str(f.quality).isdigit()) else 1080
-        if fq <= req_q:
-            target_fmt = f
-            break
-
-    if not target_fmt and video_fmts:
-        target_fmt = video_fmts[-1]
-    if not target_fmt:
-        target_fmt = result.formats[0] if result.formats else None
-
-    if not target_fmt:
-        return {
-            "status": "error",
-            "error": {
-                "code": "error.api.stream_not_found",
-                "context": {"service": result.platform or "generic"}
-            }
-        }
+    def resolution(fmt):
+        if fmt.quality and str(fmt.quality).isdigit():return int(fmt.quality)
+        if fmt.width and fmt.height:return min(fmt.width,fmt.height)
+        return None
+    eligible=[f for f in video_fmts if payload.videoQuality=='max' or
+              (resolution(f) is not None and resolution(f)<=req_q)]
+    if not eligible:
+        return {"status":"error","error":{
+            "code":"error.api.quality_unavailable" if video_fmts else "error.api.stream_not_found",
+            "context":{"service":result.platform or "generic","requested_quality":payload.videoQuality}}}
+    target_fmt=max(eligible,key=lambda f:(resolution(f) or 0,f.bitrate or 0))
 
     is_muted = payload.downloadMode == "mute"
     video_fn = f"{clean_title}_muted.mp4" if is_muted else f"{clean_title}.mp4"
