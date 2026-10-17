@@ -106,3 +106,15 @@ class AtomicStorageSnapshotTests(unittest.TestCase):
             atomic_json(target,{'id':'fixture'})
             self.assertEqual(json.loads(target.read_text()),{'id':'fixture'})
             self.assertEqual(len(attempts),2)
+
+class ResourceGrowthTests(unittest.TestCase):
+    def test_waiting_growth_releases_unused_allowance_to_avoid_two_job_deadlock(self):
+        with tempfile.TemporaryDirectory() as folder,patch.object(dm,'TEMP_DIR',Path(folder)),patch.object(dm,'MAX_DISK_BYTES',1000),patch.object(dm,'_storage_reservations',{'a':400,'b':400}):
+            root=Path(folder)
+            for name in ('a','b'):
+                (root/(name+'.storage-request.json')).write_text(json.dumps({'id':name*32,'bytes':700}))
+            self.assertEqual(dm._service_storage_request('a','old-a'),'old-a')
+            self.assertLess(dm._storage_reservations['a'],400)
+            self.assertEqual(dm._service_storage_request('b','old-b'),'b'*32)
+            dm.release_storage('b')
+            self.assertEqual(dm._service_storage_request('a','old-a'),'a'*32)

@@ -131,7 +131,13 @@ def _service_storage_request(prefix,last_request):
     try:
         _reserve_with_margin(prefix,max(amount,_worker_used_bytes(prefix)))
     except RuntimeError:
-        return last_request  # This worker waits; active users keep their leases.
+        # The worker is blocked inside its storage request, so retain only its
+        # bytes already written. Two underestimated transfers must not each
+        # hold a large unused allowance while waiting for the other to finish.
+        used=_worker_used_bytes(prefix)
+        with _state_lock:reserved=_storage_reservations.get(prefix,0)
+        if reserved>used:_reserve_with_margin(prefix,used)
+        return last_request
     atomic_json(TEMP_DIR/(prefix+'.storage-grant.json'),{'id':identifier})
     return identifier
 
