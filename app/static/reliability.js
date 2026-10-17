@@ -1,6 +1,6 @@
 /* Shared presentation rules, also exercised by the offline UI tests. */
 (function(root) {
-    const phases={waiting:'正在准备…',extracting:'正在解析视频…',downloading:'正在下载',
+    const phases={waiting_resources:'等待临时存储资源…',waiting:'正在准备…',extracting:'正在解析视频…',downloading:'正在下载',
         processing:'正在处理音视频…',validating:'正在检查文件…',retrying:'连接中断，正在等待重试',
         switching_source:'正在切换备用线路',refreshing:'正在重新解析媒体地址'};
     function errorInfo(value) {

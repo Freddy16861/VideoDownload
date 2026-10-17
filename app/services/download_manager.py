@@ -18,6 +18,7 @@ from app.runtime import worker_command
 from app.services.safe_http import SecureYoutubeDL
 from app.services.errors import classify, DownloadFailure
 from app.services.recovery import RecoveryBudget, selection_key, verify_identity
+from app.services.storage_admission import WorkerLease, atomic_json
 
 TEMP_DIR = DATA_DIR / 'temp_downloads'
 TEMP_DIR.mkdir(exist_ok=True)
@@ -46,7 +47,7 @@ def reserve_storage(prefix, amount):
         for p in TEMP_DIR.rglob('*'):
             if p.is_file() and not any(k in str(p) for k in _storage_reservations):
                 occupied += p.stat().st_size
-        if occupied + sum(_storage_reservations.values()) + amount > MAX_DISK_BYTES:
+        if occupied + sum(value for key,value in _storage_reservations.items() if key!=prefix) + amount > MAX_DISK_BYTES:
             raise RuntimeError('临时存储预算不足，请稍后重试')
         _storage_reservations[prefix] = amount
 
@@ -101,16 +102,52 @@ def download_progress(key):
             pass
     return {'phase':'waiting','downloaded_bytes':0}
 
+def _worker_used_bytes(prefix):
+    size=0
+    for path in TEMP_DIR.glob(prefix+'*'):
+        try:
+            if path.is_file():size+=path.stat().st_size
+        except OSError:pass
+    return size
+
+
+def _reserve_with_margin(prefix,amount):
+    padding=min(MAX_BYTES,64*1024,MAX_DISK_BYTES//100)
+    try:reserve_storage(prefix,amount+padding)
+    except RuntimeError:reserve_storage(prefix,amount)
+
+
+def _service_storage_request(prefix,last_request):
+    try:
+        request=json.loads((TEMP_DIR/(prefix+'.storage-request.json')).read_text(encoding='utf-8'))
+    except (OSError,ValueError):return last_request
+    identifier=request.get('id');amount=request.get('bytes')
+    if not isinstance(identifier,str) or not re.fullmatch('[a-f0-9]{32}',identifier):
+        raise DownloadFailure('storage')
+    if not isinstance(amount,int) or not 0<amount<=MAX_DISK_BYTES:
+        raise DownloadFailure('storage')
+    if identifier==last_request:return last_request
+    try:
+        _reserve_with_margin(prefix,max(amount,_worker_used_bytes(prefix)))
+    except RuntimeError:
+        return last_request  # This worker waits; active users keep their leases.
+    atomic_json(TEMP_DIR/(prefix+'.storage-grant.json'),{'id':identifier})
+    return identifier
+
+
 def _run_worker(url, output_path, quality, is_audio, platform, muted):
     log_path = TEMP_DIR / (Path(output_path).stem + '.worker.log')
     proc = None
     success = False
+    deadline=time.monotonic()+MAX_SECONDS
+    prefix=Path(output_path).stem
     worker_key = Path(output_path).stem.split('_')[0]
     try:
         with _state_lock:
             if worker_key in _cancelled_keys:
                 raise RuntimeError('下载已取消')
-        reserve_storage(Path(output_path).stem, 3 * MAX_BYTES)
+        with _state_lock:
+            _storage_reservations[prefix]=0
         with log_path.open('wb') as log:
             proc = subprocess.Popen(worker_command(),
                 cwd=str(BASE_DIR), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
@@ -126,12 +163,24 @@ def _run_worker(url, output_path, quality, is_audio, platform, muted):
                 _terminate_worker(proc)
                 raise RuntimeError('下载已取消')
             payload = json.dumps(dict(url=url, output_path=output_path, quality=quality,
-                                      is_audio=is_audio, platform=platform, muted=muted)).encode()
-            try:
-                stdout, _ = proc.communicate(payload, timeout=MAX_SECONDS)
-            except subprocess.TimeoutExpired:
-                _terminate_worker(proc)
-                raise RuntimeError('下载或转码超过时间限制')
+                                      is_audio=is_audio, platform=platform, muted=muted, storage_control=True)).encode()
+            message=payload;last_request=None
+            while True:
+                remaining=deadline-time.monotonic()
+                if remaining<=0:
+                    _terminate_worker(proc)
+                    raise RuntimeError('下载或转码超过时间限制')
+                try:
+                    stdout,_=proc.communicate(message,timeout=min(.2,remaining))
+                    break
+                except subprocess.TimeoutExpired:
+                    message=None
+                    last_request=_service_storage_request(prefix,last_request)
+                    used=_worker_used_bytes(prefix)
+                    with _state_lock:reserved=_storage_reservations.get(prefix,0)
+                    if reserved and used>reserved:
+                        try:_reserve_with_margin(prefix,used)
+                        except RuntimeError:raise DownloadFailure('storage')
             if proc.returncode:
                 with log_path.open('rb') as error_log:
                     error_log.seek(0,2)
@@ -162,7 +211,8 @@ def _run_worker(url, output_path, quality, is_audio, platform, muted):
         # Sidecar cleanup must not replace the download result or its real error.
         for sidecar in (log_path,
                         TEMP_DIR/(Path(output_path).stem+'.progress.json'),
-                        TEMP_DIR/(Path(output_path).stem+'.progress.tmp')):
+                        TEMP_DIR/(Path(output_path).stem+'.progress.tmp'),
+                        *(TEMP_DIR/(prefix+suffix) for suffix in ('.storage-request.json','.storage-request.tmp','.storage-grant.json','.storage-grant.tmp'))):
             try:
                 sidecar.unlink(missing_ok=True)
             except OSError:
@@ -391,7 +441,7 @@ def select_video(ctx, height, muted=False):
     else:
         yield v
 
-def _sync_download(url, output_path, quality='1080', is_audio=False, platform='generic', muted=False, cancel=None):
+def _sync_download(url, output_path, quality='1080', is_audio=False, platform='generic', muted=False, cancel=None, storage_control=False):
     started = time.monotonic()
     last_progress = [0.0]
     phase = ['extracting']
@@ -408,11 +458,13 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
     def cleanup_attempt():
         prefix=Path(output_path).stem
         for candidate in TEMP_DIR.glob(prefix+'*'):
-            if candidate.is_file() and not candidate.name.endswith(('.worker.log','.progress.json','.progress.tmp')):
+            if candidate.is_file() and not candidate.name.endswith(('.worker.log','.progress.json','.progress.tmp','.storage-request.json','.storage-request.tmp','.storage-grant.json','.storage-grant.tmp')):
                 candidate.unlink(missing_ok=True)
     budget=RecoveryBudget(MAX_SECONDS,cancel,report,cleanup_attempt)
+    lease=WorkerLease(TEMP_DIR,Path(output_path).stem,budget,report,MAX_BYTES,is_audio,muted,storage_control)
     def progress(data):
         budget.check()
+        lease.progress(data)
         if cancel and cancel.is_set():
             raise RuntimeError('下载已取消')
         if time.monotonic() - started > MAX_SECONDS:
@@ -484,6 +536,7 @@ def _sync_download(url, output_path, quality='1080', is_audio=False, platform='g
             if selected_key is not None and current!=selected_key:
                 raise DownloadFailure('quality_unavailable','extracting')
             selected_key=current
+            lease.select(chosen[0])
             expects_audio=any(node.get('acodec') not in (None,'none','unknown')
                 for node in (chosen[0].get('requested_formats') or [chosen[0]]))
             return iter(chosen)
