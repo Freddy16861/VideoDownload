@@ -9,7 +9,7 @@ const fs=require('node:fs');const path=require('node:path');const assert=require
  try{
   let base;for(let i=0;i<200;i++){base=log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];if(base)break;await new Promise(r=>setTimeout(r,100));}assert(base,'server started');
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
-  const context=await browser.newContext({permissions:['clipboard-read','clipboard-write'],viewport:{width:1280,height:950}});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  const context=await browser.newContext({permissions:['clipboard-read','clipboard-write'],viewport:{width:1280,height:950}});const page=await context.newPage(),errors=[];await page.addInitScript(()=>{try{localStorage.setItem('freddeazy.lang','zh-CN')}catch{}});page.on('pageerror',e=>errors.push(String(e)));
   await page.goto(base);await page.locator('#serviceStatus.online').waitFor();
   await page.locator('#settingsButton').click();await page.locator('#autoSave').uncheck();await page.locator('#closeSettings').click();
   await page.route('**/api/parse',route=>route.fulfill({json:{status:'ok',platform:'bilibili',platform_name:'B站',title:'恢复流程测试',original_url:'https://www.bilibili.com/video/fixture',formats:[{id:'720',quality:'720',label:'720P',direct_url:'https://public.example/v'}]}}));

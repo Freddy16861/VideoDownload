@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from app.config import STATIC_DIR
+from app.services.errors import api_error
 from app.runtime import is_frozen, resource_root
 
 router = APIRouter()
@@ -48,5 +49,5 @@ async def project_info(request: Request):
 async def download_desktop(request: Request):
     archive = desktop_archive(request)
     if archive is None:
-        raise HTTPException(status_code=404, detail="请在本机主项目中构建桌面包后下载")
+        raise HTTPException(status_code=404, detail=api_error("package_missing"))
     return FileResponse(archive, filename=archive.name, media_type="application/zip")

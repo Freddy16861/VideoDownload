@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from app.config import STATIC_DIR
+from app.services.errors import api_error
 
 router = APIRouter()
 COOKIE = "freddeazy_session"
@@ -51,22 +52,22 @@ async def access_control(request, call_next):
     if path.startswith(("/api/", "/auth/")) or request.method == "POST":
         origin = request.headers.get("origin")
         if origin and origin.rstrip("/") != str(request.base_url).rstrip("/"):
-            return JSONResponse({"detail": "不允许跨站请求"}, status_code=403)
+            return JSONResponse({"detail": api_error("cross_site")}, status_code=403)
     if path.startswith("/auth/"):
         return await call_next(request)
     if server_mode() and not api_key().strip():
-        return JSONResponse({"detail": "服务器未配置访问密钥"}, status_code=503)
+        return JSONResponse({"detail": api_error("no_server_key")}, status_code=503)
     protected = path.startswith("/api/") or request.method == "POST"
     if server_mode() and path in ("/", "/overview") and not authenticated(request):
         return RedirectResponse("/login", status_code=303)
     if protected:
         if api_key():
             if not authenticated(request):
-                return JSONResponse({"detail": "请登录或提供有效的 API Key"}, status_code=401)
+                return JSONResponse({"detail": api_error("auth_required")}, status_code=401)
         else:
             peer = request.client.host if request.client else ""
             if peer not in ("127.0.0.1", "::1", "testclient"):
-                return JSONResponse({"detail": "默认仅允许本机使用；远程访问需配置 ORBIT_API_KEY"}, status_code=403)
+                return JSONResponse({"detail": api_error("local_only")}, status_code=403)
     return await call_next(request)
 
 
@@ -83,7 +84,7 @@ async def login_page():
 async def login(payload: LoginRequest, request: Request):
     key = api_key()
     if not key or not secrets.compare_digest(payload.key.encode("utf-8"), key.encode("utf-8")):
-        return JSONResponse({"detail": "访问密钥不正确"}, status_code=401)
+        return JSONResponse({"detail": api_error("bad_key")}, status_code=401)
     token = str(int(time.time()) + SESSION_SECONDS) + ":" + secrets.token_hex(16)
     response = JSONResponse({"status": "ok"}, headers={"Cache-Control": "no-store"})
     response.set_cookie(COOKIE, token + "." + _signature(token, key), max_age=SESSION_SECONDS,

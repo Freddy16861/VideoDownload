@@ -11,7 +11,7 @@ const fs=require('node:fs'), path=require('node:path'), assert=require('node:ass
  try{
   let base;for(let i=0;i<250;i++){base=log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];if(base)break;await new Promise(r=>setTimeout(r,100));}assert(base,'server started');
   browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
-  const page=await browser.newPage({viewport:{width:1280,height:900}});await page.goto(base);await page.locator('#serviceStatus.online').waitFor();
+  const page=await browser.newPage({viewport:{width:1280,height:900}});await page.addInitScript(()=>{try{localStorage.setItem('freddeazy.lang','zh-CN')}catch{}});await page.goto(base);await page.locator('#serviceStatus.online').waitFor();
   await page.evaluate(()=>{setTimeout(()=>{throw new Error('diagnostic fixture https://example.com/?token=private-value');},0);});
   const dialog=page.getByRole('dialog',{name:'错误报告已保存'});await dialog.waitFor();checks.push('uncaught browser error creates report and opens prompt');
   const filename=(await dialog.textContent()).match(/error-[a-f0-9]{32}\.json/)[0];

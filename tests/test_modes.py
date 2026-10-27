@@ -64,7 +64,7 @@ class ServerAccessTests(unittest.TestCase):
 
     def test_login_required_then_browser_can_use_api_and_logout(self):
         self.assertEqual(self.client.get("/", follow_redirects=False).status_code, 303)
-        self.assertIn("访问密钥", self.client.get("/login").text)
+        self.assertIn('data-i18n="login.keyLabel"', self.client.get("/login").text)
         self.assertEqual(self.client.get("/api/health").status_code, 401)
         response = self.login()
         self.assertEqual(response.status_code, 200)

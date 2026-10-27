@@ -12,7 +12,7 @@ const path = require('path');
  try{
   for(let i=0;i<60;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
-  const page=await browser.newPage({viewport:{width:1280,height:1000}});const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  const page=await browser.newPage({viewport:{width:1280,height:1000}});await page.addInitScript(()=>{try{localStorage.setItem('freddeazy.lang','zh-CN')}catch{}});const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.goto(base);await page.locator('#serviceStatus').filter({hasText:'服务已连接'}).waitFor();
   await page.screenshot({path:'validation_http/frontend-desktop.png',fullPage:true});
   await page.locator('#settingsButton').click();await page.locator('#autoSave').uncheck();await page.locator('#theme').selectOption('dark');await page.reload();assert(await page.locator('html').getAttribute('data-theme')==='dark');await page.locator('#settingsButton').click();assert(!await page.locator('#autoSave').isChecked());checks.push('preferences persisted');await page.locator('#theme').selectOption('light');await page.locator('#closeSettings').click();

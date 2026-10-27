@@ -12,7 +12,7 @@ from typing import Optional
 from app.config import STATIC_DIR
 from app.diagnostics import record_failure
 from app.diagnostic_api import router as diagnostic_router
-from app.services.errors import classify, DownloadFailure
+from app.services.errors import classify, DownloadFailure, api_error
 from app.access import access_control, router as access_router
 from app.project import router as project_router
 from app.extractors.base import ParsedResult
@@ -127,7 +127,7 @@ async def api_create_job(payload: PrepareRequest):
     from app.extractors.router import extract_first_url
     url=extract_first_url(payload.url) or payload.url.strip()
     if not await asyncio.to_thread(is_safe_url,url):
-        raise HTTPException(status_code=403,detail='禁止访问本地、内部或无效地址')
+        raise HTTPException(status_code=403,detail=api_error('blocked_address'))
     try:
         return await create_job(url,payload.title or 'video',payload.quality or '1080',payload.is_audio or False,payload.mute)
     except RuntimeError as exc:
@@ -137,13 +137,13 @@ async def api_create_job(payload: PrepareRequest):
 async def api_job_status(job_id:str):
     from app.services.jobs import snapshot
     try:return snapshot(job_id)
-    except KeyError:raise HTTPException(status_code=404,detail='任务不存在或已过期')
+    except KeyError:raise HTTPException(status_code=404,detail=api_error('job_missing'))
 
 @app.delete('/api/jobs/{job_id}')
 async def api_cancel_job(job_id:str):
     from app.services.jobs import cancel_job
     try:return await cancel_job(job_id)
-    except KeyError:raise HTTPException(status_code=404,detail='任务不存在或已过期')
+    except KeyError:raise HTTPException(status_code=404,detail=api_error('job_missing'))
 
 @app.get("/api/stream")
 async def api_stream(
@@ -158,7 +158,7 @@ async def api_stream(
 @app.post("/api/prepare")
 async def api_prepare(payload: PrepareRequest):
     if not await asyncio.to_thread(is_safe_url, payload.url):
-        raise HTTPException(status_code=403, detail="禁止访问本地、内部或无效地址")
+        raise HTTPException(status_code=403, detail=api_error("blocked_address"))
     try:
         file_path = await prepare_download(
             url=payload.url,
@@ -199,10 +199,10 @@ async def api_get_prepared_file(
 ):
     safe_token = Path(token).name
     if safe_token != token or Path(token).suffix.lower() not in ('.mp4', '.mp3'):
-        raise HTTPException(status_code=404, detail='无效的媒体文件标识')
+        raise HTTPException(status_code=404, detail=api_error('bad_media_id'))
     file_path = TEMP_DIR / safe_token
     if file_path.resolve().parent != TEMP_DIR.resolve():
-        raise HTTPException(status_code=404, detail='无效的媒体文件路径')
+        raise HTTPException(status_code=404, detail=api_error('bad_media_path'))
     if not file_path.exists() or file_path.stat().st_size == 0:
         raise HTTPException(status_code=404, detail=DownloadFailure('file_expired','transfer').public())
 
@@ -225,7 +225,7 @@ async def api_download(
     mute: bool = Query(False)
 ):
     if not await asyncio.to_thread(is_safe_url, url):
-        raise HTTPException(status_code=403, detail="Forbidden: Private or invalid address")
+        raise HTTPException(status_code=403, detail=api_error("blocked_address"))
     try:
         file_path = await prepare_download(
             url=url,
@@ -404,7 +404,7 @@ async def api_health():
 @app.post("/api/system/update")
 async def api_system_update():
     # Pip mutates the executing environment. Deployment upgrades require restart.
-    raise HTTPException(status_code=409, detail="请在停止服务后升级 yt-dlp，再重新启动；运行中不自动修改引擎")
+    raise HTTPException(status_code=409, detail=api_error("engine_upgrade"))
 
 # Mount frontend static directory
 STATIC_DIR.mkdir(parents=True, exist_ok=True)

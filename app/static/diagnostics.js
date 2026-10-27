@@ -5,26 +5,26 @@
     function showNext() {
         if (active || !pending.length || !document.body) return;
         active = true;
-        const id = pending.shift(), dialog = document.createElement('dialog');
-        dialog.setAttribute('aria-label', '错误报告已保存');
+        const t = (key, vars) => window.I18N ? I18N.t(key, vars) : key, id = pending.shift(), dialog = document.createElement('dialog');
+        dialog.setAttribute('aria-label', t('diag.title'));
         dialog.style.cssText = 'max-width:480px;padding:24px;border:1px solid #888;border-radius:12px;color:CanvasText;background:Canvas';
-        const title = document.createElement('h2'); title.textContent = '错误报告已保存';
-        const text = document.createElement('p'); text.textContent = '已自动生成本地错误报告，未上传。是否打开报告所在文件夹？可以把报告文件发给开发者排查。';
-        const name = document.createElement('p'); name.textContent = '文件：error-' + id + '.json'; name.style.overflowWrap = 'anywhere';
-        const open = document.createElement('button'); open.textContent = '打开所在文件夹';
-        const download = document.createElement('a'); download.textContent = '下载报告文件'; download.href = '/api/diagnostics/' + id; download.download = 'error-' + id + '.json'; download.style.margin = '0 16px';
-        const close = document.createElement('button'); close.textContent = '暂不打开';
+        const title = document.createElement('h2'); title.textContent = t('diag.title');
+        const text = document.createElement('p'); text.textContent = t('diag.text');
+        const name = document.createElement('p'); name.textContent = t('diag.file', {name: 'error-' + id + '.json'}); name.style.overflowWrap = 'anywhere'; name.dir = 'auto';
+        const open = document.createElement('button'); open.textContent = t('diag.open');
+        const download = document.createElement('a'); download.textContent = t('diag.download'); download.href = '/api/diagnostics/' + id; download.download = 'error-' + id + '.json'; download.style.margin = '0 16px';
+        const close = document.createElement('button'); close.textContent = t('diag.close');
         open.onclick = async () => {
             open.disabled = true;
             try {
                 const response = await originalFetch('/api/diagnostics/' + id + '/open-folder', {method:'POST'});
                 if (!response.ok) throw new Error();
                 dialog.close();
-            } catch { text.textContent = '无法打开文件夹。请点击“下载报告文件”保存报告，或到软件数据目录的 error_reports 文件夹查找。'; open.disabled = false; }
+            } catch { text.textContent = t('diag.openFail'); open.disabled = false; }
         };
         close.onclick = () => dialog.close();
         dialog.addEventListener('close', () => { dialog.remove(); active = false; showNext(); });
-        dialog.append(title, text, name, open, download, close); document.body.append(dialog); dialog.showModal();
+        dialog.dir = document.documentElement.dir; dialog.append(title, text, name, open, download, close); document.body.append(dialog); dialog.showModal();
     }
     function reportReady(id) {
         if (!/^[0-9a-f]{32}$/.test(id || '') || seen.has(id)) return;

@@ -42,6 +42,18 @@
 
 功能参考本地 Cobalt 的设置及队列设计，页面为独立实现；字幕、多音轨语言选择及浏览器本地转码尚未实现。前端验收见 ACCEPTANCE_FRONTEND.json；小红书 MP3/静音输出的实际轨道检查见 ACCEPTANCE_XHS_FRONTEND_MODES.json。
 
+## 界面语言
+
+网页界面（下载页、项目总览、登录页）支持 English（默认）、简体中文、日本語、한국어、Español、Français、Deutsch、العربية（从右到左整页镜像）。右上角的语言下拉框切换后立即生效，不刷新页面、不丢失解析结果和下载队列；选择保存在浏览器 `localStorage` 的 `freddeazy.lang`，三个页面共用。
+
+文案在 `app/static/i18n/locales/<语言代码>.js`，以 `en.js` 为基准；`core.js` 提供 `I18N.t()`。HTML 用 `data-i18n` / `data-i18n-title` / `data-i18n-aria` / `data-i18n-placeholder`，脚本里的动态文字调用 `I18N.t(key)` 并在 `I18N.onLanguageChange` 里重绘。新增语言：复制 `en.js` 翻译，在 `core.js` 的 `LANGUAGES` 登记，并在三个页面补一行 `<script>`，然后运行：
+
+```powershell
+node <web-ui-i18n 技能目录>/scripts/check-locales.mjs app/static/i18n/locales
+```
+
+后端错误仍返回稳定的 `code` 和中文 `message`（供非网页客户端使用），网页按 `code` 翻译：下载错误见 `app/services/errors.py` 的 `ERRORS`，请求级错误见同文件的 `API_ERRORS`，对应语言表键为 `errcode.<code>.message/.action`。新增错误码时需同步补全各语言表。控制台与诊断输出不翻译。浏览器验收脚本会预置简体中文以保持原有断言。
+
 ## 本机启动
 
 需要 Python 3.12、PATH 中的 FFmpeg / ffprobe 和 Node.js 20 或以上。当前环境已验证这些依赖。

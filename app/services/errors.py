@@ -29,6 +29,26 @@ ERRORS = {
 }
 PHASES = {'waiting','extracting','downloading','processing','validating','transfer'}
 
+# Request-level errors (auth, routing, validation). The text is a fallback for
+# non-browser clients; the web UI translates by `code`.
+API_ERRORS = {
+    'cross_site': ('不允许跨站请求', 403),
+    'no_server_key': ('服务器未配置访问密钥', 503),
+    'auth_required': ('请登录或提供有效的 API Key', 401),
+    'local_only': ('默认仅允许本机使用；远程访问需配置 ORBIT_API_KEY', 403),
+    'bad_key': ('访问密钥不正确', 401),
+    'blocked_address': ('禁止访问本地、内部或无效地址', 403),
+    'job_missing': ('任务不存在或已过期', 404),
+    'bad_media_id': ('无效的媒体文件标识', 404),
+    'bad_media_path': ('无效的媒体文件路径', 404),
+    'package_missing': ('请在本机主项目中构建桌面包后下载', 404),
+    'engine_upgrade': ('请在停止服务后升级 yt-dlp，再重新启动；运行中不自动修改引擎', 409),
+}
+
+def api_error(code):
+    """Structured `detail` with the same shape as DownloadFailure.public()."""
+    return dict(code=code, phase='waiting', message=API_ERRORS[code][0], action='', retryable=False)
+
 class DownloadFailure(RuntimeError):
     def __init__(self, code='unknown', phase='downloading'):
         self.code = code if code in ERRORS else 'unknown'
