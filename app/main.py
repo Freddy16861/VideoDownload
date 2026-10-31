@@ -36,6 +36,13 @@ from app.services.updater import (
     start_background_updater,
 )
 
+from app.runtime import data_root
+from app.runtime_logging import configure_logging
+import logging
+
+configure_logging(data_root() / 'logs')
+runtime_logger = logging.getLogger(__name__)
+
 app = FastAPI(title="Freddeazy API", version="1.0.0")
 app.include_router(access_router)
 app.include_router(project_router)
@@ -68,6 +75,8 @@ async def report_unexpected_errors(request, call_next):
 
 @app.on_event("startup")
 async def on_startup():
+    configure_logging(data_root() / 'logs')
+    runtime_logger.info('Download service started')
     # Keep the running engine reproducible. Updates are explicit, not silent.
     start_temp_cleaner()
     loop = asyncio.get_running_loop()
@@ -79,6 +88,7 @@ async def on_startup():
 
 @app.on_event("shutdown")
 async def on_shutdown():
+    runtime_logger.info('Download service stopping')
     stop_temp_cleaner()
     await asyncio.to_thread(stop_downloads)
 

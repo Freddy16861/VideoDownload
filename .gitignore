@@ -60,3 +60,10 @@ Thumbs.db
 
 # Local private diagnostic reports
 /error_reports/
+
+# Local maintenance state and bounded runtime logs
+/.beads/
+/.beads.gate.lock
+/logs/
+*.log
+*.log.[0-9]*

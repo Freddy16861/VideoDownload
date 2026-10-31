@@ -76,6 +76,8 @@ def record_error(error, *, phase='unknown', context=None):
                   'runtime_mode': os.environ.get('FREDDEAZY_MODE', 'local'),
                   'phase': scrub(phase)[:80], 'context': safe_context, 'exceptions': frames,
                   'note': 'Local diagnostic report. No cookies, request bodies, media or local variables collected.'}
+        import logging
+        logging.getLogger(__name__).warning('Failure report=%s phase=%s type=%s', identifier, scrub(phase), type(error).__name__)
         folder = reports_dir()
         with _lock:
             folder.mkdir(parents=True, exist_ok=True)

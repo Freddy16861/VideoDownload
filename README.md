@@ -92,3 +92,7 @@ python tests/domestic_acceptance_http.py
 `verify_modes.py` 检查三种入口、网页登录和新构建的桌面包，完整下载 TikTok、Reddit 样本，报告保存在 `validation_modes/report.json`。先构建桌面包，或传 `--skip-frozen` 仅检查源码入口。`acceptance_http.py` 的独立历史样本报告保存在 ACCEPTANCE_HTTP.json。真实下载验证需要可访问目标平台的网络。
 
 /api/jobs 支持创建、查询及取消任务。Cobalt 风格接口仅是部分适配，未完成官方客户端兼容验收。运行期间不自动升级依赖，停服升级后应重新验证。旧 audit_checks.py 等探针针对旧接口，不能代替当前测试。
+
+## 项目维护入口
+
+当前架构：[架构文档](ARCHITECTURE.md)；日志与交接：[运行日志说明](docs/RUNTIME_LOGGING.md)；AI 按需维护规则：[AGENTS.md](AGENTS.md)。跨会话任务使用本地 Beads，运行日志自动写入并轮换。

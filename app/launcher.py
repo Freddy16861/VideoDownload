@@ -68,6 +68,8 @@ def _main(argv=None, default_mode="local"):
         parser.error("端口必须在 0 到 65535 之间")
     from app.diagnostics import install_hooks
     install_hooks()
+    from app.runtime_logging import configure_logging
+    configure_logging(data_root() / 'logs')
     configure_tools()
     tools = {name: shutil.which(name) for name in ("ffmpeg", "ffprobe", "node")}
     if args.diagnostics:
@@ -109,6 +111,8 @@ def main(argv=None, default_mode="local"):
         return _main(argv, default_mode)
     except Exception as exc:
         from app.diagnostics import record_error, startup_prompt
+        import logging
+        logging.getLogger(__name__).exception('Startup failed')
         startup_prompt(record_error(exc, phase='startup'))
         return 1
 

@@ -3,6 +3,7 @@
   "checks": [
     "preferences persisted",
     "actual quality and safe text rendering",
+    "custom filename survives mode changes",
     "audio job payload and readiness",
     "mute payload and cancellation",
     "multiple links downloaded sequentially",
