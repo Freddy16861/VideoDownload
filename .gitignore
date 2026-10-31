@@ -67,3 +67,6 @@ Thumbs.db
 /logs/
 *.log
 *.log.[0-9]*
+
+# Local product intro video project (not published)
+/video_intro/
