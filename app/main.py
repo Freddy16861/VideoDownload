@@ -134,8 +134,8 @@ async def api_parse(payload: ParseRequest):
 @app.post('/api/jobs', status_code=202)
 async def api_create_job(payload: PrepareRequest):
     from app.services.jobs import create_job
-    from app.extractors.router import extract_first_url
-    url=extract_first_url(payload.url) or payload.url.strip()
+    from app.extractors.router import extract_first_url, strip_bilibili_locale
+    url=strip_bilibili_locale(extract_first_url(payload.url) or payload.url.strip())
     if not await asyncio.to_thread(is_safe_url,url):
         raise HTTPException(status_code=403,detail=api_error('blocked_address'))
     try:

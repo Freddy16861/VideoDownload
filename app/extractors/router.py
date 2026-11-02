@@ -39,6 +39,14 @@ def _match_domain(hostname: str, domain: str) -> bool:
     domain = domain.lower()
     return hostname == domain or hostname.endswith("." + domain)
 
+def strip_bilibili_locale(url: str) -> str:
+    """Bilibili's /en/ and /zh-Hans/ pages are not matched by yt-dlp's Bilibili extractor."""
+    parsed = urllib.parse.urlparse(url)
+    if not _match_domain(parsed.hostname or '', 'bilibili.com'):
+        return url
+    path = re.sub(r'^/[a-z]{2}(?:-[A-Za-z]{2,4})?(?=/video/)', '', parsed.path)
+    return parsed._replace(path=path).geturl()
+
 def detect_platform(raw_text: str) -> Tuple[str, str]:
     """Returns (platform_key, platform_name) based on parsed URL hostname."""
     url = extract_first_url(raw_text) or raw_text.strip()
@@ -77,7 +85,7 @@ async def route_and_parse(raw_text: str) -> ParsedResult:
         )
 
     # Normalize Bilibili URL tracking params
-    parsed_url=urllib.parse.urlparse(clean_url)
+    parsed_url=urllib.parse.urlparse(strip_bilibili_locale(clean_url))
     if _match_domain(parsed_url.hostname or '', 'bilibili.com') and parsed_url.path.startswith('/video/'):
         params=urllib.parse.parse_qs(parsed_url.query)
         page=params.get('p',[''])[0]

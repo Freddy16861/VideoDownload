@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 import tempfile
 from pathlib import Path
@@ -71,6 +72,28 @@ class BilibiliMirrorTests(unittest.TestCase):
             with self.assertRaises(DownloadError):
                 ydl.process_info({'url': 'https://cdn.example/v', BACKUPS: ['https://backup.example/v']})
             self.assertEqual(process.call_count, 2)
+
+    def test_locale_page_links_reach_the_bilibili_extractor(self):
+        from app.extractors.router import strip_bilibili_locale
+        for prefix in ('/en', '/zh-Hans', '/zh-Hant'):
+            url = strip_bilibili_locale(f'https://www.bilibili.com{prefix}/video/BV1R1nk6PEb6?p=2')
+            self.assertEqual(url, 'https://www.bilibili.com/video/BV1R1nk6PEb6?p=2')
+            self.assertTrue(yt_dlp.extractor.bilibili.BiliBiliIE.suitable(url))
+        for url in ('https://www.bilibili.com/video/BV1R1nk6PEb6', 'https://example.com/en/video/1'):
+            self.assertEqual(strip_bilibili_locale(url), url)
+
+    def test_parse_drops_locale_and_tracking_before_extraction(self):
+        from app.extractors import router
+        from app.extractors.base import ParsedResult
+        seen = {}
+        async def fake(url, platform_hint='generic'):
+            seen['url'] = url
+            return ParsedResult(status='ok', platform='bilibili', platform_name='B')
+        with patch.object(router, 'extract_ytdlp', fake), patch('app.services.stream_proxy.is_safe_url', return_value=True):
+            result = asyncio.run(router.route_and_parse(
+                'https://www.bilibili.com/en/video/BV1R1nk6PEb6?trackid=web_pegasus_0&spm_id_from=333.1007'))
+        self.assertEqual(seen['url'], 'https://www.bilibili.com/video/BV1R1nk6PEb6')
+        self.assertEqual(result.original_url, seen['url'])
 
 
 if __name__ == '__main__':
