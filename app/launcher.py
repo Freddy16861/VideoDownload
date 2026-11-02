@@ -20,7 +20,7 @@ def open_when_ready(url, stop):
         try:
             with opener.open(url + "/", timeout=0.5) as response:
                 if response.status == 200:
-                    webbrowser.open(url + "/overview")
+                    webbrowser.open(url + "/")
                     return
         except OSError:
             pass

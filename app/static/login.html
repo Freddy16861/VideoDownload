@@ -35,7 +35,7 @@ document.getElementById('login').addEventListener('submit',async(event)=>{
   button.disabled=true;showError(null);
   try{
     const response=await fetch('/auth/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:document.getElementById('key').value})});
-    if(response.ok){location.replace('/overview');return;}
+    if(response.ok){location.replace('/');return;}
     showError(response.status===401?'login.badKey':'login.fail');
   }catch(_){showError('login.offline');}
   finally{button.disabled=false;}
