@@ -6,7 +6,7 @@ from typing import Optional
 from app.services.safe_http import safe_get, cookie_header
 
 from app.extractors.base import GalleryItem, ParsedResult, StreamFormat
-from app.extractors.douyin_browser import BrowserUnavailable, PostUnavailable, fetch_aweme
+from app.extractors.douyin_browser import BrowserUnavailable, PostUnavailable, cached_aweme, fetch_aweme
 from app.extractors.ytdlp_engine import _extract_sync
 
 # Classified as `douyin_cookie`: the UI then explains how to export cookies.
@@ -91,6 +91,8 @@ def _extract_douyin_sync(raw_input: str) -> ParsedResult:
     aweme_id = extract_aweme_id(canonical_url)
 
     if aweme_id:
+        cached=cached_aweme(aweme_id)
+        if cached:return _build_result_from_aweme(cached)
         result=_mobile_detail(aweme_id)
         if result:return result
 

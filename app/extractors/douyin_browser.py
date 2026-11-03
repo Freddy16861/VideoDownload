@@ -5,7 +5,9 @@ mints its own guest cookies and calls the signed detail API; we only read that
 response. Each call uses a throwaway profile: nothing is stored, and the user's
 browser sessions are never read. No Chromium is bundled.
 """
+import json
 import logging
+import os
 import time
 import urllib.parse
 
@@ -13,6 +15,39 @@ logger = logging.getLogger(__name__)
 
 CHANNELS = ('msedge', 'chrome')
 DETAIL_PATH = '/aweme/v1/web/aweme/detail/'
+# Parse and the download worker run in different processes. A second page load
+# seconds after the first trips Douyin's rate control, so the worker reuses the
+# parse result for a while (the temp cleaner removes it after 10 minutes too).
+CACHE_SECONDS = 600
+
+
+def _cache_file(aweme_id):
+    from app.config import DATA_DIR
+    return DATA_DIR / 'temp_downloads' / f'douyin-detail-{aweme_id}.json'
+
+
+def cached_aweme(aweme_id):
+    if not str(aweme_id).isdigit():
+        return None
+    path = _cache_file(aweme_id)
+    try:
+        if time.time() - path.stat().st_mtime > CACHE_SECONDS:
+            return None
+        item = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    return item if isinstance(item, dict) and str(item.get('aweme_id') or '') == aweme_id else None
+
+
+def _store(aweme_id, item):
+    path = _cache_file(aweme_id)
+    temporary = path.with_suffix('.tmp')
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary.write_text(json.dumps(item, ensure_ascii=False), encoding='utf-8')
+        os.replace(temporary, path)
+    except OSError:
+        temporary.unlink(missing_ok=True)
 
 
 class BrowserUnavailable(RuntimeError):
@@ -93,6 +128,7 @@ def fetch_aweme(aweme_id, timeout=25):
     item = next((_post(a, aweme_id) for a in answers if _post(a, aweme_id)), None)
     if item:
         logger.info('Douyin browser fallback succeeded (channel=%s)', channel)
+        _store(aweme_id, item)
         return item
     # Only a normal answer (status 0) without the post means it is gone; anything else is a refusal.
     if any(a.get('status_code') == 0 for a in answers):

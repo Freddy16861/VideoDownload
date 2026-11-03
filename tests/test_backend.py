@@ -367,8 +367,8 @@ class AdapterTests(unittest.TestCase):
         from app.extractors import douyin_browser as browser
         failed=dy.ParsedResult(status='error',platform='douyin',platform_name='抖音',error='x')
         item={'aweme_id':'123','video':{'width':720,'height':1280,'play_addr':{'url_list':['https://public.example/video']}}}
-        with patch.object(dy,'_mobile_detail',return_value=None),patch.object(dy,'safe_get',side_effect=OSError()),\
-             patch.object(dy,'_extract_sync',return_value=failed):
+        with patch.object(dy,'cached_aweme',return_value=None),patch.object(dy,'_mobile_detail',return_value=None),\
+             patch.object(dy,'safe_get',side_effect=OSError()),patch.object(dy,'_extract_sync',return_value=failed):
             with patch.object(dy,'fetch_aweme',return_value=item):
                 result=dy._extract_douyin_sync('https://www.douyin.com/video/123')
             self.assertEqual((result.status,result.formats[0].direct_url),('ok','https://public.example/video'))
@@ -376,6 +376,24 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(dy._extract_douyin_sync('https://www.douyin.com/video/123').error,dy.DOUYIN_COOKIE_ERROR)
             with patch.object(dy,'fetch_aweme',side_effect=browser.PostUnavailable('抖音作品不存在')):
                 self.assertEqual(dy._extract_douyin_sync('https://www.douyin.com/video/123').error,'抖音作品不存在')
+
+    def test_douyin_browser_result_is_reused_by_the_download_worker(self):
+        import os,tempfile,time
+        from pathlib import Path
+        from app.extractors import douyin_browser as browser
+        item={'aweme_id':'123','video':{'width':720,'height':1280,'play_addr':{'url_list':['https://public.example/video']}}}
+        with tempfile.TemporaryDirectory() as folder,\
+             patch.object(browser,'_cache_file',side_effect=lambda aid:Path(folder)/f'douyin-detail-{aid}.json'):
+            browser._store('123',item)
+            self.assertEqual(browser.cached_aweme('123'),item)
+            self.assertIsNone(browser.cached_aweme('456'))
+            with patch.object(dy,'_mobile_detail') as feed:
+                result=dy._extract_douyin_sync('https://www.douyin.com/video/123')
+            feed.assert_not_called()
+            self.assertEqual(result.formats[0].direct_url,'https://public.example/video')
+            old=time.time()-browser.CACHE_SECONDS-1
+            os.utime(Path(folder)/'douyin-detail-123.json',(old,old))
+            self.assertIsNone(browser.cached_aweme('123'))
 
     def test_douyin_browser_matches_only_the_requested_detail(self):
         from app.extractors import douyin_browser as browser
