@@ -228,6 +228,8 @@
         'errcode.access_denied.action': 'Comprueba que la publicación sea accesible; si requiere iniciar sesión, revisa la cookie de la plataforma',
         'errcode.login_required.message': 'Este contenido requiere iniciar sesión o permisos de acceso',
         'errcode.login_required.action': 'Revisa los permisos de la cuenta de la plataforma y la vigencia de la cookie',
+        'errcode.douyin_cookie.message': 'Douyin necesita Edge/Chrome o una cookie para leer esta publicación',
+        'errcode.douyin_cookie.action': 'Instala Edge o Chrome y vuelve a intentarlo; o abre douyin.com en el navegador del ordenador, mira algunos vídeos, exporta las cookies con la extensión «Get cookies.txt LOCALLY», guarda el archivo como douyin.txt en {path} y vuelve a intentarlo',
         'errcode.unavailable.message': 'La publicación no existe o no está disponible ahora',
         'errcode.unavailable.action': 'Confirma el estado de la publicación en la plataforma original',
         'errcode.quality_unavailable.message': 'El vídeo original no tiene la calidad seleccionada',

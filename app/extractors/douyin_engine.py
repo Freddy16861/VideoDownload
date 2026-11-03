@@ -6,7 +6,11 @@ from typing import Optional
 from app.services.safe_http import safe_get, cookie_header
 
 from app.extractors.base import GalleryItem, ParsedResult, StreamFormat
+from app.extractors.douyin_browser import BrowserUnavailable, PostUnavailable, fetch_aweme
 from app.extractors.ytdlp_engine import _extract_sync
+
+# Classified as `douyin_cookie`: the UI then explains how to export cookies.
+DOUYIN_COOKIE_ERROR = "抖音需要 Cookie：未能通过本机 Edge/Chrome 自动读取作品，请配置 cookies/douyin.txt 后重试。"
 
 # Public mobile feed endpoints observed in ucmao/media-parser (MIT).
 # HTTP still uses our checked, pinned transport with certificate verification.
@@ -125,11 +129,20 @@ def _extract_douyin_sync(raw_input: str) -> ParsedResult:
         ytdlp_res.platform_name = "抖音"
         return ytdlp_res
 
+    # Strategy 3: let the user's own Edge/Chrome (hidden) load the post page.
+    if aweme_id:
+        try:
+            return _build_result_from_aweme(fetch_aweme(aweme_id))
+        except PostUnavailable as exc:
+            return ParsedResult(status="error", platform="douyin", platform_name="抖音", error=str(exc))
+        except BrowserUnavailable:
+            pass
+
     return ParsedResult(
         status="error",
         platform="douyin",
         platform_name="抖音",
-        error="未获取到可访问的媒体。抖音可能需要新的访客/登录 Cookie，或作品已限制访问；请配置 cookies/douyin.txt 后重试。"
+        error=DOUYIN_COOKIE_ERROR
     )
 
 def _build_result_from_aweme(item: dict) -> ParsedResult:

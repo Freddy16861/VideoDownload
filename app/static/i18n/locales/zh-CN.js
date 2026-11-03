@@ -228,6 +228,8 @@
         'errcode.access_denied.action': '确认作品可访问；需要登录时检查平台 Cookie',
         'errcode.login_required.message': '此内容需要登录或访问权限',
         'errcode.login_required.action': '检查平台账号权限及 Cookie 有效期',
+        'errcode.douyin_cookie.message': '抖音需要 Edge/Chrome 浏览器或 Cookie 才能读取作品',
+        'errcode.douyin_cookie.action': '安装 Edge 或 Chrome 后重试；或在电脑浏览器打开 douyin.com 刷几个视频，用“Get cookies.txt LOCALLY”扩展导出 Cookie，保存为 douyin.txt 放入 {path} 后重试',
         'errcode.unavailable.message': '作品不存在或当前不可用',
         'errcode.unavailable.action': '在原平台确认作品状态',
         'errcode.quality_unavailable.message': '源视频没有所选画质',

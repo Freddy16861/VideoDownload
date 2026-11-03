@@ -21,6 +21,17 @@ class ErrorTests(unittest.TestCase):
         from app.services.safe_http import UnsafeURL
         self.assertEqual(classify(UnsafeURL('http error 503')).code,'unsafe_url')
 
+    def test_douyin_cookie_guidance_names_the_folder(self):
+        from app.extractors.douyin_engine import DOUYIN_COOKIE_ERROR
+        from app.config import COOKIES_DIR
+        payload=classify(RuntimeError(DOUYIN_COOKIE_ERROR),'extracting').public()
+        self.assertEqual(payload['code'],'douyin_cookie')
+        self.assertEqual(payload['vars'],{'path':str(COOKIES_DIR)})
+        self.assertIn(str(COOKIES_DIR),payload['action']); self.assertNotIn('{path}',payload['action'])
+        with patch.dict('os.environ',{'FREDDEAZY_MODE':'server'}):
+            self.assertEqual(classify(RuntimeError(DOUYIN_COOKIE_ERROR)).public()['vars'],{'path':'cookies'})
+        self.assertEqual(classify(RuntimeError('抖音作品不存在、已删除或仅作者可见')).code,'unavailable')
+
     def test_public_output_has_no_upstream_secrets(self):
         payload=classify(RuntimeError('HTTP Error 403 https://user:pass@cdn.example/v?token=secret Cookie: secret')).public()
         text=json.dumps(payload)

@@ -228,6 +228,8 @@
         'errcode.access_denied.action': '게시물에 접근할 수 있는지 확인하세요. 로그인이 필요하면 플랫폼 쿠키를 확인하세요',
         'errcode.login_required.message': '이 콘텐츠는 로그인 또는 접근 권한이 필요합니다',
         'errcode.login_required.action': '플랫폼 계정 권한과 쿠키 유효 기간을 확인하세요',
+        'errcode.douyin_cookie.message': 'Douyin 게시물을 읽으려면 Edge/Chrome 브라우저 또는 쿠키가 필요합니다',
+        'errcode.douyin_cookie.action': 'Edge 또는 Chrome을 설치한 뒤 다시 시도하세요. 또는 PC 브라우저에서 douyin.com을 열어 동영상 몇 개를 본 다음 "Get cookies.txt LOCALLY" 확장 프로그램으로 쿠키를 내보내 douyin.txt로 {path}에 저장하고 다시 시도하세요',
         'errcode.unavailable.message': '게시물이 존재하지 않거나 현재 사용할 수 없습니다',
         'errcode.unavailable.action': '원래 플랫폼에서 게시물 상태를 확인하세요',
         'errcode.quality_unavailable.message': '원본 영상에 선택한 화질이 없습니다',

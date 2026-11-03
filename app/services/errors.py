@@ -12,6 +12,9 @@ ERRORS = {
     'source_expired': ('媒体地址已失效', '重新解析原作品链接后下载', True, 502),
     'access_denied': ('平台拒绝访问此内容', '确认作品可访问；需要登录时检查平台 Cookie', False, 403),
     'login_required': ('此内容需要登录或访问权限', '检查平台账号权限及 Cookie 有效期', False, 403),
+    'douyin_cookie': ('抖音需要 Edge/Chrome 浏览器或 Cookie 才能读取作品',
+                      '安装 Edge 或 Chrome 后重试；或在电脑浏览器打开 douyin.com 刷几个视频，'
+                      '用“Get cookies.txt LOCALLY”扩展导出 Cookie，保存为 douyin.txt 放入 {path} 后重试', False, 403),
     'unavailable': ('作品不存在或当前不可用', '在原平台确认作品状态', False, 404),
     'quality_unavailable': ('源视频没有所选画质', '重新解析并选择实际可用画质', False, 422),
     'storage': ('临时存储空间不足或文件无法写入', '释放磁盘空间并检查目录权限后重试', False, 507),
@@ -60,6 +63,9 @@ class DownloadFailure(RuntimeError):
         message, action, retryable, _ = ERRORS[self.code]
         result = dict(code=self.code, phase=self.phase, message=message,
                       action=action, retryable=retryable)
+        if self.code == 'douyin_cookie':
+            result['vars'] = {'path': _cookie_folder()}
+            result['action'] = action.format(**result['vars'])
         if getattr(self, 'report_id', None):
             result['report_id'] = self.report_id
         return result
@@ -73,6 +79,12 @@ class DownloadFailure(RuntimeError):
         failure = cls(value.get('code'), value.get('phase'))
         failure.report_id = value.get('report_id')
         return failure
+
+def _cookie_folder():
+    import os
+    from app.config import COOKIES_DIR
+    # Server users cannot reach the host filesystem; do not reveal its layout.
+    return 'cookies' if os.environ.get('FREDDEAZY_MODE') == 'server' else str(COOKIES_DIR)
 
 def classify(error, phase='downloading'):
     if isinstance(error, DownloadFailure):
@@ -107,6 +119,10 @@ def classify(error, phase='downloading'):
         code = 'integrity'
     elif phase=='processing' or any(x in text for x in ('postprocessing','转码失败','封装失败')):
         code = 'processing'
+    elif '抖音需要 cookie' in text:
+        code = 'douyin_cookie'
+    elif '作品不存在' in text:
+        code = 'unavailable'
     elif any(x in text for x in ('sign in','login required','需要登录','private video','members-only','cookie 文件')):
         code = 'login_required'
     elif any(x in text for x in ('平台拒绝','平台限制访问','反爬拦截','作品已限制访问','可能需要 cookie')):

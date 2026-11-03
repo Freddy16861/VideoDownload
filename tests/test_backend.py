@@ -363,6 +363,31 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(result.formats[0].quality,'720')
         self.assertEqual(result.formats[-1].direct_url,'https://public.example/video')
 
+    def test_douyin_browser_fallback_and_cookie_guidance(self):
+        from app.extractors import douyin_browser as browser
+        failed=dy.ParsedResult(status='error',platform='douyin',platform_name='抖音',error='x')
+        item={'aweme_id':'123','video':{'width':720,'height':1280,'play_addr':{'url_list':['https://public.example/video']}}}
+        with patch.object(dy,'_mobile_detail',return_value=None),patch.object(dy,'safe_get',side_effect=OSError()),\
+             patch.object(dy,'_extract_sync',return_value=failed):
+            with patch.object(dy,'fetch_aweme',return_value=item):
+                result=dy._extract_douyin_sync('https://www.douyin.com/video/123')
+            self.assertEqual((result.status,result.formats[0].direct_url),('ok','https://public.example/video'))
+            with patch.object(dy,'fetch_aweme',side_effect=browser.BrowserUnavailable()):
+                self.assertEqual(dy._extract_douyin_sync('https://www.douyin.com/video/123').error,dy.DOUYIN_COOKIE_ERROR)
+            with patch.object(dy,'fetch_aweme',side_effect=browser.PostUnavailable('抖音作品不存在')):
+                self.assertEqual(dy._extract_douyin_sync('https://www.douyin.com/video/123').error,'抖音作品不存在')
+
+    def test_douyin_browser_matches_only_the_requested_detail(self):
+        from app.extractors import douyin_browser as browser
+        response=lambda url:type('R',(),{'url':url})()
+        self.assertTrue(browser._is_detail(response('https://www.douyin.com/aweme/v1/web/aweme/detail/?a=1&aweme_id=123'),'123'))
+        self.assertFalse(browser._is_detail(response('https://www.douyin.com/aweme/v1/web/aweme/detail/?aweme_id=1234'),'123'))
+        self.assertFalse(browser._is_detail(response('https://www.douyin.com/aweme/v1/web/tab/feed/?aweme_id=123'),'123'))
+        with self.assertRaises(browser.PostUnavailable):browser.fetch_aweme('../x')
+        self.assertFalse(browser._is_detail(response('https://evil.example/aweme/v1/web/aweme/detail/?aweme_id=123'),'123'))
+        self.assertEqual(browser._user_agent('Mozilla/5.0 HeadlessChrome/156.0 Edg/156.0'),'Mozilla/5.0 Chrome/156.0 Edg/156.0')
+        self.assertIsNone(browser._post({'aweme_detail':None},'123'))
+
     def test_domestic_worker_uses_adapter_not_webpage_extractor(self):
         from app.extractors.domestic_media import media_info
         result=dy._build_result_from_aweme({'video':{'width':720,'height':1280,'play_addr':{'url_list':['https://public.example/video']}}})

@@ -14,6 +14,7 @@ Copyright (c) 2025-2026 ucmao。MIT License，完整许可证保存于 licenses/
 
 打包版包含 Python 运行时和已安装依赖，相关许可证/metadata 随 PyInstaller 包保留。
 Node.js 使用构建机版本对应的上游 LICENSE，见 licenses/Node-LICENSE.txt（包含其捆绑依赖）。
+Playwright for Python（Apache-2.0，含其 Node 驱动）用于在抖音访客接口失效时驱动用户本机已安装的 Edge/Chrome；不打包任何浏览器，许可证随 metadata 保留。
 FFmpeg/ffprobe 使用构建机的二进制，版本、配置、哈希及许可证类型见包根 COMPONENTS.txt。当前验证构建启用了 GPLv3，完整 GPL 文本见 licenses/GPL-3.0.txt。
 当前仅交付本地预发布验证包；公开提供二进制前，需要提供该精确 FFmpeg 构建及依赖的完整对应源代码与构建脚本。
 官网没有配置发布 URL，构建脚本不会自动上传或对外分发软件。

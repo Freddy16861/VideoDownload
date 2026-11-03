@@ -13,7 +13,7 @@
         const e=errorInfo(info),I=root.I18N;
         if(I&&info&&typeof info==='object'&&'retryable' in info&&I.has('errcode.'+e.code+'.message')){
             let text=I.t('errcode.'+e.code+'.message');
-            if(e.action&&I.has('errcode.'+e.code+'.action'))text+=I.t('errcode.sep')+I.t('errcode.'+e.code+'.action');
+            if(e.action&&I.has('errcode.'+e.code+'.action'))text+=I.t('errcode.sep')+I.t('errcode.'+e.code+'.action',e.vars||{});
             return text;
         }
         return e.message+(e.action?'。'+e.action:'');

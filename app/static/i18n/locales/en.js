@@ -238,6 +238,8 @@
         'errcode.access_denied.action': 'Make sure the post is accessible; if login is required, check the platform cookie',
         'errcode.login_required.message': 'This content requires login or permission',
         'errcode.login_required.action': 'Check the platform account permissions and cookie validity',
+        'errcode.douyin_cookie.message': 'Douyin needs Edge/Chrome or a cookie to read this post',
+        'errcode.douyin_cookie.action': 'Install Edge or Chrome and retry; or open douyin.com in your desktop browser, watch a few videos, export cookies with the "Get cookies.txt LOCALLY" extension, save the file as douyin.txt in {path}, then retry',
         'errcode.unavailable.message': 'The post does not exist or is currently unavailable',
         'errcode.unavailable.action': 'Confirm the post status on the original platform',
         'errcode.quality_unavailable.message': 'The source video does not have the selected quality',

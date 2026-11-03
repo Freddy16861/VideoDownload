@@ -228,6 +228,8 @@
         'errcode.access_denied.action': 'Prüfen, ob der Beitrag zugänglich ist; bei erforderlicher Anmeldung das Plattform-Cookie prüfen',
         'errcode.login_required.message': 'Dieser Inhalt erfordert eine Anmeldung oder Berechtigung',
         'errcode.login_required.action': 'Kontoberechtigungen der Plattform und Gültigkeit des Cookies prüfen',
+        'errcode.douyin_cookie.message': 'Douyin benötigt Edge/Chrome oder ein Cookie, um diesen Beitrag zu lesen',
+        'errcode.douyin_cookie.action': 'Edge oder Chrome installieren und erneut versuchen; oder douyin.com im Desktop-Browser öffnen, einige Videos ansehen, die Cookies mit der Erweiterung „Get cookies.txt LOCALLY“ exportieren, als douyin.txt in {path} speichern und erneut versuchen',
         'errcode.unavailable.message': 'Der Beitrag existiert nicht oder ist derzeit nicht verfügbar',
         'errcode.unavailable.action': 'Den Status des Beitrags auf der ursprünglichen Plattform prüfen',
         'errcode.quality_unavailable.message': 'Das Quellvideo hat die gewählte Qualität nicht',

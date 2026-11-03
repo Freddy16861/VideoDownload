@@ -228,6 +228,8 @@
         'errcode.access_denied.action': '投稿にアクセスできるか確認してください。ログインが必要な場合はプラットフォームの Cookie を確認してください',
         'errcode.login_required.message': 'このコンテンツにはログインまたはアクセス権限が必要です',
         'errcode.login_required.action': 'プラットフォームのアカウント権限と Cookie の有効期限を確認してください',
+        'errcode.douyin_cookie.message': 'Douyin の投稿を読み込むには Edge/Chrome または Cookie が必要です',
+        'errcode.douyin_cookie.action': 'Edge か Chrome をインストールして再試行してください。または PC のブラウザで douyin.com を開いて動画をいくつか再生し、「Get cookies.txt LOCALLY」拡張機能で Cookie を書き出して douyin.txt として {path} に保存してから再試行してください',
         'errcode.unavailable.message': '投稿が存在しないか、現在利用できません',
         'errcode.unavailable.action': '元のプラットフォームで投稿の状態を確認してください',
         'errcode.quality_unavailable.message': '元の動画には選択した画質がありません',

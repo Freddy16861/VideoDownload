@@ -228,6 +228,8 @@
         'errcode.access_denied.action': 'تأكد من إمكانية الوصول إلى المنشور؛ وإذا لزم تسجيل الدخول فتحقق من ملف تعريف الارتباط للمنصة',
         'errcode.login_required.message': 'يتطلب هذا المحتوى تسجيل الدخول أو صلاحية وصول',
         'errcode.login_required.action': 'تحقق من صلاحيات حساب المنصة ومدة صلاحية ملف تعريف الارتباط',
+        'errcode.douyin_cookie.message': 'يحتاج Douyin إلى متصفح Edge/Chrome أو ملف تعريف ارتباط لقراءة هذا المنشور',
+        'errcode.douyin_cookie.action': 'ثبّت Edge أو Chrome ثم أعد المحاولة؛ أو افتح douyin.com في متصفح الحاسوب وشاهد بعض المقاطع، ثم صدّر ملفات تعريف الارتباط بإضافة "Get cookies.txt LOCALLY" واحفظ الملف باسم douyin.txt في {path} ثم أعد المحاولة',
         'errcode.unavailable.message': 'المنشور غير موجود أو غير متاح حاليًا',
         'errcode.unavailable.action': 'تأكد من حالة المنشور على المنصة الأصلية',
         'errcode.quality_unavailable.message': 'الفيديو الأصلي لا يحتوي على الجودة المحددة',

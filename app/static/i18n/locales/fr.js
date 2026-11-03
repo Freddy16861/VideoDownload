@@ -228,6 +228,8 @@
         'errcode.access_denied.action': 'Vérifiez que la publication est accessible ; si une connexion est requise, contrôlez le cookie de la plateforme',
         'errcode.login_required.message': 'Ce contenu nécessite une connexion ou une autorisation',
         'errcode.login_required.action': 'Vérifiez les droits du compte de la plateforme et la validité du cookie',
+        'errcode.douyin_cookie.message': 'Douyin a besoin d’Edge/Chrome ou d’un cookie pour lire cette publication',
+        'errcode.douyin_cookie.action': 'Installez Edge ou Chrome puis réessayez ; ou ouvrez douyin.com dans votre navigateur d’ordinateur, regardez quelques vidéos, exportez les cookies avec l’extension « Get cookies.txt LOCALLY », enregistrez le fichier sous douyin.txt dans {path}, puis réessayez',
         'errcode.unavailable.message': 'La publication n’existe pas ou est actuellement indisponible',
         'errcode.unavailable.action': 'Vérifiez l’état de la publication sur la plateforme d’origine',
         'errcode.quality_unavailable.message': 'La vidéo source n’a pas la qualité sélectionnée',
