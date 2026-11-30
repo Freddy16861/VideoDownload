@@ -1,5 +1,7 @@
 # Freddeazy
 
+公开免登录 Oracle 版本、每小时清理、单文件 1 GB 和本机一键更新流程见 [公开版部署说明](docs/ORACLE_PUBLIC.md)。本地开发新增 `start-server.bat` / `stop-server.bat`，后台运行并复用 127.0.0.1:8736 的本项目服务；原 `启动.bat` 保留。日志与进程记录在 `.local-server/`。
+
 同一套代码支持本机运行、服务器网页和 Windows 桌面打包，采用 FastAPI、yt-dlp 和国内平台专用解析器。前端为项目自写页面，没有接入 Cobalt 官方前后端或 Douyin_TikTok_Download_API 微服务。
 
 ## 启动入口
@@ -81,7 +83,7 @@ python run.py
 ## 验证与维护
 
 ```powershell
-python -m unittest discover -s tests -p "test_*.py" -q
+python scripts/run_tests.py
 node --test tests/test_website.cjs
 python scripts/verify_modes.py
 python tests/acceptance_http.py

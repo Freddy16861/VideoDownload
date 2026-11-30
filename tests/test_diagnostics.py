@@ -60,6 +60,20 @@ class DiagnosticTests(unittest.TestCase):
         finally:
             _recent.clear()
 
+    def test_recent_ignores_reports_from_other_processes_even_with_new_mtime(self):
+        identifier=d.record_error(RuntimeError('current service'))
+        foreign='f'*32
+        content=json.loads(d.report_path(identifier).read_text(encoding='utf-8'))
+        content['report_id']=foreign
+        (d.reports_dir()/('error-'+foreign+'.json')).write_text(json.dumps(content),encoding='utf-8')
+        self.assertEqual(TestClient(app).get('/api/diagnostics/recent').json()['report_ids'],[identifier])
+
+    def test_expected_upgrade_rejection_does_not_create_error_report(self):
+        response=TestClient(app).post('/api/system/update')
+        self.assertEqual(response.status_code,409)
+        self.assertNotIn('report_id',response.json())
+        self.assertEqual(list(d.reports_dir().glob('error-*.json')),[])
+
     def test_write_failure_keeps_original_failure(self):
         with patch.object(Path, 'mkdir', side_effect=PermissionError()):
             failure = d.record_failure(DownloadFailure('integrity'))

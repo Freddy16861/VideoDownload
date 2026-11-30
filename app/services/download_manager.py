@@ -5,6 +5,7 @@ import math
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -19,11 +20,12 @@ from app.services.safe_http import SecureYoutubeDL
 from app.services.errors import classify, DownloadFailure
 from app.services.recovery import RecoveryBudget, selection_key, verify_identity
 from app.services.storage_admission import WorkerLease, atomic_json
+from app import public_policy
 
 TEMP_DIR = DATA_DIR / 'temp_downloads'
 TEMP_DIR.mkdir(exist_ok=True)
-MAX_BYTES = int(os.getenv('MAX_DOWNLOAD_BYTES', str(512 * 1024 * 1024)))
-MAX_DISK_BYTES = int(os.getenv('MAX_TEMP_BYTES', str(2 * 1024 * 1024 * 1024)))
+MAX_BYTES = int(os.getenv('MAX_DOWNLOAD_BYTES', str(1_000_000_000 if public_policy.enabled() else 512 * 1024 * 1024)))
+MAX_DISK_BYTES = int(os.getenv('MAX_TEMP_BYTES', str(10_000_000_000 if public_policy.enabled() else 2 * 1024 * 1024 * 1024)))
 MAX_SECONDS = 600
 _inflight_tasks = {}
 _inflight_waiters = {}
@@ -33,7 +35,7 @@ _active_file_leases = {}
 _last_access = {}
 _active_prefixes = set()
 _cache = {}
-_slots = threading.BoundedSemaphore(2)
+_slots = threading.BoundedSemaphore(public_policy.limits()['concurrent_jobs'] if public_policy.enabled() else 2)
 _cleaner_stop = threading.Event()
 _cleaner = None
 _workers = set()
@@ -41,8 +43,17 @@ _storage_reservations = {}
 _worker_paths = {}
 _cancelled_keys = set()
 
+def ensure_free_space(amount=0):
+    if not public_policy.enabled():
+        return
+    minimum = public_policy.limits()['min_free_bytes']
+    if shutil.disk_usage(TEMP_DIR).free - amount < minimum:
+        raise DownloadFailure('storage')
+
+
 def reserve_storage(prefix, amount):
     with _state_lock:
+        ensure_free_space(max(0, amount - _storage_reservations.get(prefix, 0)))
         occupied = 0
         for p in TEMP_DIR.rglob('*'):
             if p.is_file() and not any(p.relative_to(TEMP_DIR).parts[0].startswith(k) for k in _storage_reservations):
@@ -182,6 +193,7 @@ def _run_worker(url, output_path, quality, is_audio, platform, muted):
                     break
                 except subprocess.TimeoutExpired:
                     message=None
+                    ensure_free_space()
                     last_request=_service_storage_request(prefix,last_request)
                     used=_worker_used_bytes(prefix)
                     with _state_lock:reserved=_storage_reservations.get(prefix,0)
@@ -321,7 +333,9 @@ def _remove_orphan_transcode(folder, records):
         return False
 
 
-def purge_expired_temp_files(max_age_seconds=600, max_dir_size_mb=None):
+def purge_expired_temp_files(max_age_seconds=None, max_dir_size_mb=None):
+    if max_age_seconds is None:
+        max_age_seconds = public_policy.limits()['retention_seconds'] if public_policy.enabled() else 600
     limit = max_dir_size_mb * 1024 * 1024 if max_dir_size_mb is not None else MAX_DISK_BYTES
     with _state_lock:
         files = []
@@ -374,8 +388,14 @@ def start_temp_cleaner():
     _cleaner_stop.clear()
     purge_expired_temp_files()
     def run():
-        while not _cleaner_stop.wait(30):
-            purge_expired_temp_files()
+        interval = public_policy.limits()['cleanup_interval_seconds'] if public_policy.enabled() else 30
+        while not _cleaner_stop.wait(interval):
+            try:
+                purge_expired_temp_files()
+                if public_policy.enabled():public_policy.housekeeping()
+            except (OSError, sqlite3.Error):
+                import logging
+                logging.getLogger(__name__).warning('Temporary cache cleanup could not finish')
     _cleaner = threading.Thread(target=run, daemon=True, name='orbit-cleaner')
     _cleaner.start()
 

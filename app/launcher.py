@@ -55,6 +55,9 @@ def _main(argv=None, default_mode="local"):
     parser.add_argument("--diagnostics", action="store_true")
     args = parser.parse_args(argv)
     os.environ["FREDDEAZY_MODE"] = args.mode
+    if args.mode == 'server' and os.getenv('FREDDEAZY_PUBLIC') == '1':
+        from app.public_policy import limits
+        limits()  # Reject invalid server limits before listening.
     if args.data_dir:
         os.environ["FREDDEAZY_DATA_DIR"] = args.data_dir
     host = args.host or (os.environ.get("HOST", "0.0.0.0") if args.mode == "server" else "127.0.0.1")
@@ -77,7 +80,7 @@ def _main(argv=None, default_mode="local"):
                           "data": str(data_root()), "host": host, "port": port, "tools": tools}, ensure_ascii=False))
         return 0
     if args.mode == "server" and not os.environ.get("ORBIT_API_KEY", "").strip():
-        parser.error("服务器模式需设置 ORBIT_API_KEY，供网页登录和 API 访问使用")
+        parser.error("服务器模式需设置 ORBIT_API_KEY，公开模式仅管理员使用该密钥")
     missing = [name for name, path in tools.items() if not path]
     if missing:
         raise RuntimeError("缺少运行组件：" + ", ".join(missing) + "。请安装组件或重新解压完整桌面包。")
@@ -98,6 +101,7 @@ def _main(argv=None, default_mode="local"):
         from app.main import app
         config = uvicorn.Config(app, host=host, port=actual_port, loop="asyncio", http="h11",
                                log_level="info", proxy_headers=args.mode == "server",
+                               access_log=not (args.mode == 'server' and os.getenv('FREDDEAZY_PUBLIC') == '1'),
                                forwarded_allow_ips=os.environ.get("FORWARDED_ALLOW_IPS", "127.0.0.1"))
         uvicorn.Server(config).run(sockets=[listener])
     finally:

@@ -1,0 +1,23 @@
+[Unit]
+Description=Freddeazy public downloader
+After=network-online.target
+
+[Service]
+Type=exec
+WorkingDirectory=/home/ubuntu/freddeazy/current
+EnvironmentFile=/home/ubuntu/freddeazy/shared/server.env
+Environment=FREDDEAZY_DATA_DIR=/home/ubuntu/freddeazy/shared/data
+Environment=PLAYWRIGHT_BROWSERS_PATH=/home/ubuntu/freddeazy/current/.browsers
+ExecStart=/home/ubuntu/freddeazy/current/.venv/bin/python -m app.launcher --mode server --host 127.0.0.1 --port 8625
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+CPUQuota=200%
+MemoryMax=4G
+TasksMax=256
+
+[Install]
+WantedBy=default.target

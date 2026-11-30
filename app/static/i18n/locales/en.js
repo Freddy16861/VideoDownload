@@ -1,6 +1,8 @@
 /* English: the base table. Every key must exist here. */
 (function (root) {
     const messages = {
+        "public.policy": "No login needed · Up to {gb} GB per file · {count} tasks per day per visitor/network · Files retained at least {minutes} minutes; cleaned every {hours} hour(s). Save promptly.",
+        "errcode.public_quota.message": "Usage limit reached. Please try again later.",
         'lang.label': 'Language',
 
         // Shared / index header

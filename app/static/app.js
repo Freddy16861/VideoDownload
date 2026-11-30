@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
     const ui=window.DownloadUI;
-    let build={},engine='unknown';
+    let build={},engine='unknown',publicPolicy=null;
     const $ = id => document.getElementById(id);
     const defaults = { mode: 'video', quality: '1080', autoSave: true, autoParse: false, filenameStyle: 'title', theme: 'auto' };
     let prefs = { ...defaults };
@@ -53,8 +53,14 @@ document.addEventListener('DOMContentLoaded', () => {
     request('/api/health').then(data => {
         build=data.build||{};engine=data.engine_version||'unknown';
         health={ok:data.status==='ok',mode:data.runtime_mode};renderHealth();
-        $('logoutButton').hidden = data.runtime_mode !== 'server';
+        $('logoutButton').hidden = data.runtime_mode !== 'server' || data.mode === 'public';
+        if(data.mode==='public')request('/api/public-policy').then(policy=>{publicPolicy=policy;renderPublicPolicy();}).catch(()=>{});
     }).catch(() => { health={down:true};renderHealth(); });
+    function renderPublicPolicy(){
+        const note=$('publicPolicy');if(!note||!publicPolicy?.public)return;
+        note.hidden=false;
+        note.textContent=t('public.policy',{gb:publicPolicy.max_file_bytes/1e9,count:publicPolicy.daily_downloads,minutes:publicPolicy.retention_seconds/60,hours:publicPolicy.cleanup_interval_seconds/3600});
+    }
     function renderHealth() {
         if (!health) return;
         $('serviceStatus').textContent = health.down ? t('svc.down') : health.ok ? t('svc.ok') : t('svc.degraded');
@@ -157,6 +163,6 @@ document.addEventListener('DOMContentLoaded', () => {
     $('clearFinished').addEventListener('click',()=>{for(let i=tasks.length-1;i>=0;i--)if(['ready','error','cancelled'].includes(tasks[i].status))tasks.splice(i,1);renderQueue();});
     window.addEventListener('beforeunload',event=>{if(tasks.some(t=>['running','waiting','paused'].includes(t.status))){event.preventDefault();event.returnValue='';}});
     inputChanged();
-    I18N.onLanguageChange(() => { syncPrefs(); renderHealth(); inputChanged(); renderError(); relabelResult(); renderQueue(); });
+    I18N.onLanguageChange(() => { syncPrefs(); renderHealth(); renderPublicPolicy(); inputChanged(); renderError(); relabelResult(); renderQueue(); });
     I18N.applyTranslations(document); syncPrefs(); inputChanged(); relabelResult();
 });

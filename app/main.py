@@ -53,8 +53,9 @@ app.middleware('http')(access_control)
 async def report_http_error(request, exc):
     from fastapi.responses import JSONResponse
     content = {'detail': exc.detail}
-    # Authentication, missing resources and diagnostics failures are not download faults.
-    if not request.url.path.startswith('/api/diagnostics/') and exc.status_code not in (401, 403, 404):
+    # Expected request rejections (including the disabled live-upgrade endpoint)
+    # are not unexpected faults. Download failures carry their own report IDs.
+    if not request.url.path.startswith('/api/diagnostics/') and exc.status_code >= 500:
         from app.diagnostics import record_error
         existing = exc.detail.get('report_id') if isinstance(exc.detail, dict) else None
         identifier = existing or record_error(exc, phase='api')
@@ -100,6 +101,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+from app import public_policy
+app.add_middleware(public_policy.PublicMiddleware)
 
 class ParseRequest(BaseModel):
     url: str = Field(min_length=1,max_length=4096)
@@ -129,6 +132,9 @@ async def api_parse(payload: ParseRequest):
         failure=record_failure(RuntimeError(result.error or ''), 'extracting')
         result.error=str(failure)
         result.error_info=failure.public()
+    elif public_policy.enabled():
+        for item in result.gallery:
+            public_policy.grant('gallery', item.url)
     return result
 
 @app.post('/api/jobs', status_code=202)
@@ -140,6 +146,8 @@ async def api_create_job(payload: PrepareRequest):
         raise HTTPException(status_code=403,detail=api_error('blocked_address'))
     try:
         return await create_job(url,payload.title or 'video',payload.quality or '1080',payload.is_audio or False,payload.mute)
+    except DownloadFailure as exc:
+        raise HTTPException(status_code=exc.http_status, detail=exc.public())
     except RuntimeError as exc:
         raise HTTPException(status_code=429,detail=record_failure(exc).public())
 
@@ -407,9 +415,35 @@ async def api_health():
                 'reserved_bytes':sum(dm._storage_reservations.values())}
     return {'status':'ok' if all(dependencies.values()) else 'degraded',
             'build':build_info(), 'dependencies':dependencies, 'engine_version':yt_dlp.version.__version__,
-            'automatic_upgrade':False, 'mode':'authenticated' if os.getenv('ORBIT_API_KEY') else 'local', 'active':active,
+            'automatic_upgrade':False, 'mode':'public' if public_policy.enabled() else 'authenticated' if os.getenv('ORBIT_API_KEY') else 'local', 'active':active,
             'runtime_mode':os.getenv('FREDDEAZY_MODE', 'local'),
             'platform_availability':'requires separate live validation'}
+
+
+@app.get('/api/public-policy')
+async def api_public_policy():
+    return {'public':public_policy.enabled(), **(public_policy.limits() if public_policy.enabled() else {})}
+
+
+@app.get('/diagnostics.js', include_in_schema=False)
+async def diagnostic_script():
+    if public_policy.enabled():
+        from fastapi.responses import Response
+        return Response('// Public visitors do not access administrator diagnostics.\n', media_type='application/javascript', headers={'Cache-Control':'no-store'})
+    return FileResponse(STATIC_DIR/'diagnostics.js', headers={'Cache-Control':'no-store'})
+
+
+@app.get('/api/internal/deployment')
+async def api_deployment():
+    # Authenticated private mode is already gated by access_control; public
+    # mode gates this endpoint in PublicMiddleware before it reaches here.
+    from app.services import download_manager as dm
+    state=public_policy.busy()
+    with dm._state_lock:
+        state['workers']=sum(p.poll() is None for p in dm._workers)
+        state['readers']+=sum(dm._active_file_leases.values())
+    from app.version import build_info
+    return {'build':build_info(), 'busy':any(state.values()), 'active':state}
 
 @app.post("/api/system/update")
 async def api_system_update():

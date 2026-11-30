@@ -1,6 +1,8 @@
 /* Español */
 (function (root) {
     const messages = {
+        "public.policy": "Sin iniciar sesión · Hasta {gb} GB por archivo · {count} tareas diarias por visitante/red · Archivos conservados al menos {minutes} minutos; limpieza cada {hours} hora(s). Guarda pronto.",
+        "errcode.public_quota.message": "Límite de uso alcanzado. Inténtalo más tarde.",
         'lang.label': 'Idioma',
 
         'brand.home': 'Inicio de Freddeazy',

@@ -39,10 +39,12 @@ _recent = []
 
 @router.get('/api/diagnostics/recent')
 async def recent_reports():
-    from app.diagnostics import SESSION_START
+    from app.diagnostics import SESSION_START, _session_reports, _lock
+    with _lock:
+        owned = set(_session_reports)
     try:
         files = sorted((p for p in reports_dir().glob('error-*.json')
-                        if not p.is_symlink() and p.stat().st_mtime >= SESSION_START), key=lambda p: p.stat().st_mtime)
+                        if not p.is_symlink() and p.stem[6:] in owned and p.stat().st_mtime >= SESSION_START), key=lambda p: p.stat().st_mtime)
         identifiers = [p.stem[6:] for p in files[-10:] if report_path(p.stem[6:])]
     except OSError:
         identifiers = []

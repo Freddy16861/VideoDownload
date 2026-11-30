@@ -1,0 +1,26 @@
+{
+  "name": "Freddeazy",
+  "frontendUrl": "http://127.0.0.1:8736/",
+  "requiredFiles": [
+    "run.py",
+    "app/main.py"
+  ],
+  "services": [
+    {
+      "id": "web",
+      "command": "python",
+      "arguments": [
+        "{root}/run.py",
+        "--mode",
+        "local",
+        "--port",
+        "8736",
+        "--no-browser"
+      ],
+      "port": 8736,
+      "url": "http://127.0.0.1:8736/api/health",
+      "marker": "engine_version",
+      "environment": {}
+    }
+  ]
+}

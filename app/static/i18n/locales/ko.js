@@ -1,6 +1,8 @@
 /* 한국어 */
 (function (root) {
     const messages = {
+        "public.policy": "로그인 불필요 · 파일당 최대 {gb} GB · 방문자/네트워크당 하루 {count}개 작업 · 최소 {minutes}분 보관, {hours}시간마다 정리합니다. 바로 저장해 주세요.",
+        "errcode.public_quota.message": "사용 한도에 도달했습니다. 나중에 다시 시도해 주세요.",
         'lang.label': '언어',
 
         'brand.home': 'Freddeazy 홈',

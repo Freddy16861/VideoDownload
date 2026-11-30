@@ -8,6 +8,11 @@ from app.runtime import resource_root
 @lru_cache(maxsize=1)
 def build_info():
     root=resource_root()
+    try:
+        metadata=json.loads((root/'build-info.json').read_text(encoding='utf-8'))
+        if metadata.get('revision'):return metadata
+    except (OSError,ValueError):
+        pass
     if getattr(sys,'frozen',False):
         try:return json.loads((root/'build-info.json').read_text(encoding='utf-8'))
         except (OSError,ValueError):return {'revision':'unknown','dirty':None}

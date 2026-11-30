@@ -1,6 +1,8 @@
 /* Français */
 (function (root) {
     const messages = {
+        "public.policy": "Sans connexion · {gb} Go maximum par fichier · {count} tâches par jour et par visiteur/réseau · Conservation minimale de {minutes} minutes, nettoyage toutes les {hours} heure(s). Enregistrez rapidement.",
+        "errcode.public_quota.message": "Limite atteinte. Réessayez plus tard.",
         'lang.label': 'Langue',
 
         'brand.home': 'Accueil Freddeazy',

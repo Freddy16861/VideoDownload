@@ -35,3 +35,6 @@ COOKIE_FILES = {
     "tiktok": COOKIES_DIR / "tiktok.txt",
     "facebook": COOKIES_DIR / "facebook.txt",
 }
+if os.getenv('FREDDEAZY_MODE') == 'server' and os.getenv('FREDDEAZY_PUBLIC') == '1' and os.getenv('FREDDEAZY_PUBLIC_COOKIES', '0') != '1':
+    # Public visitors must not inherit access to the operator's private accounts.
+    COOKIE_FILES = {}

@@ -70,3 +70,6 @@ Thumbs.db
 
 # Local product intro video project (not published)
 /video_intro/
+
+# Local background service state and logs
+.local-server/

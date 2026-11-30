@@ -1,6 +1,8 @@
 /* 简体中文：文案与改造前的界面逐字一致。 */
 (function (root) {
     const messages = {
+        "public.policy": "免登录使用 · 单文件最大 {gb} GB · 每位访客/网络每天 {count} 个任务 · 文件至少保留 {minutes} 分钟，每 {hours} 小时清理，请及时保存。",
+        "errcode.public_quota.message": "使用次数已达上限，请稍后再试。",
         'lang.label': '语言',
 
         'brand.home': 'Freddeazy 首页',

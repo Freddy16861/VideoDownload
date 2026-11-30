@@ -17,6 +17,7 @@ MAX_REPORTS = 100
 MAX_AGE_DAYS = 30
 _lock = threading.RLock()
 SESSION_START = time.time()
+_session_reports = set()
 
 
 def reports_dir():
@@ -48,6 +49,7 @@ def _prune(folder):
         if i >= MAX_REPORTS - 1 or now - mtime > MAX_AGE_DAYS * 86400:
             try:
                 path.unlink()
+                _session_reports.discard(path.stem[6:])
             except OSError:
                 pass
 
@@ -56,6 +58,8 @@ def record_error(error, *, phase='unknown', context=None):
     """Return an existing/new id; reporting failure must not replace the real error."""
     existing = getattr(error, 'report_id', None)
     if existing and report_path(existing):
+        with _lock:
+            _session_reports.add(existing)
         return existing
     try:
         from app.version import build_info
@@ -86,6 +90,7 @@ def record_error(error, *, phase='unknown', context=None):
             with temporary.open('x', encoding='utf-8') as handle:
                 json.dump(report, handle, ensure_ascii=False, indent=2)
             temporary.replace(folder / ('error-' + identifier + '.json'))
+            _session_reports.add(identifier)
         try:
             error.report_id = identifier
         except (AttributeError, TypeError):

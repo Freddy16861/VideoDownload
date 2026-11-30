@@ -1,0 +1,7 @@
+{
+  "connectionRoot": "..",
+  "host": "ubuntu@YOUR_SERVER_IP",
+  "remoteRoot": "/home/ubuntu/freddeazy",
+  "url": "https://fredeazy.freclcly.cn",
+  "note": "已确认的下载器公网域名；VPS 首次部署尚待执行。"
+}

@@ -1,6 +1,8 @@
 /* Deutsch */
 (function (root) {
     const messages = {
+        "public.policy": "Ohne Anmeldung · Bis {gb} GB pro Datei · {count} Aufgaben pro Tag und Besucher/Netzwerk · Dateien bleiben mindestens {minutes} Minuten; Bereinigung alle {hours} Stunde(n). Bitte zeitnah speichern.",
+        "errcode.public_quota.message": "Nutzungslimit erreicht. Bitte später erneut versuchen.",
         'lang.label': 'Sprache',
 
         'brand.home': 'Freddeazy Startseite',

@@ -48,6 +48,9 @@ def authenticated(request):
 
 
 async def access_control(request, call_next):
+    from app.public_policy import enabled
+    if enabled():
+        return await call_next(request)
     path = request.url.path
     if path.startswith(("/api/", "/auth/")) or request.method == "POST":
         origin = request.headers.get("origin")

@@ -80,9 +80,12 @@ def fetch_aweme(aweme_id, timeout=25):
         raise BrowserUnavailable('缺少浏览器驱动组件') from exc
     with sync_playwright() as p:
         browser = channel = None
-        for name in CHANNELS:
+        # Local Edge/Chrome remains the default. Server Chromium is explicitly
+        # provisioned by the deployment script for Linux ARM64.
+        channels = (None,) if os.getenv('FREDDEAZY_BROWSER') == 'chromium' else CHANNELS
+        for name in channels:
             try:
-                browser = p.chromium.launch(channel=name, headless=True)
+                browser = p.chromium.launch(**({'channel':name} if name else {}), headless=True)
                 channel = name
                 break
             except PlaywrightError:

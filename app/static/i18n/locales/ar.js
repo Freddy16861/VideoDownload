@@ -1,6 +1,8 @@
 /* العربية (RTL) */
 (function (root) {
     const messages = {
+        "public.policy": "دون تسجيل دخول · الحد الأقصى للملف {gb} GB · {count} مهام يوميًا لكل زائر/شبكة · تُحفظ الملفات {minutes} دقيقة على الأقل وتُنظّف كل {hours} ساعة. احفظها سريعًا.",
+        "errcode.public_quota.message": "تم بلوغ حد الاستخدام. حاول لاحقًا.",
         'lang.label': 'اللغة',
 
         'brand.home': 'الصفحة الرئيسية لـ Freddeazy',

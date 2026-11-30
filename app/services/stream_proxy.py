@@ -14,8 +14,9 @@ from app.services.safe_http import safe_get, is_safe_url, UnsafeURL
 from app.services.download_manager import TEMP_DIR, storage_budget, _probe
 from app.services.errors import DownloadFailure
 from app.diagnostics import record_failure
+from app import public_policy
 
-MAX_BYTES = int(os.getenv('MAX_DOWNLOAD_BYTES', str(512 * 1024 * 1024)))
+MAX_BYTES = int(os.getenv('MAX_DOWNLOAD_BYTES', str(1_000_000_000 if public_policy.enabled() else 512 * 1024 * 1024)))
 TRANSFER_TIMEOUT = 600
 _slots = threading.BoundedSemaphore(3)
 
@@ -158,6 +159,8 @@ async def stream_media(request, target_url, filename, referer='', mute=False):
             def chunks():
                 count, started = 0, time.monotonic()
                 for chunk in upstream.iter_content(chunk_size=65536):
+                    from app.services.download_manager import ensure_free_space
+                    ensure_free_space(len(chunk))
                     count += len(chunk)
                     if cancel.is_set() or count > MAX_BYTES or time.monotonic() - started > TRANSFER_TIMEOUT:
                         raise RuntimeError('传输取消或超过资源限制')

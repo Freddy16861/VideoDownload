@@ -1,6 +1,8 @@
 /* 日本語 */
 (function (root) {
     const messages = {
+        "public.policy": "ログイン不要 · 1ファイル最大 {gb} GB · 訪問者/ネットワークごとに1日 {count} 件 · ファイルは最低 {minutes} 分保持され、{hours} 時間ごとに削除されます。早めに保存してください。",
+        "errcode.public_quota.message": "利用上限に達しました。しばらくしてから再試行してください。",
         'lang.label': '言語',
 
         'brand.home': 'Freddeazy ホーム',
