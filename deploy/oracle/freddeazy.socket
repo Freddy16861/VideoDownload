@@ -1,0 +1,8 @@
+[Unit]
+Description=Freddeazy host loopback listener
+PartOf=freddeazy.service
+
+[Socket]
+ListenStream=127.0.0.1:8625
+NoDelay=true
+Service=freddeazy.service

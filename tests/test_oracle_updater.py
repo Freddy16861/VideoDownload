@@ -12,6 +12,18 @@ updater=importlib.util.module_from_spec(spec);spec.loader.exec_module(updater)
 
 
 class UpdateTransactionTests(unittest.TestCase):
+    def test_system_scope_uses_fixed_sudo_unit_only(self):
+        updater.atomic(self.root/'config.json', {'url':'https://example.com','branch':'feat/oracle-server','serviceScope':'system'})
+        with patch.object(updater,'run') as run:
+            updater.service('start')
+            run.assert_called_once_with('sudo','-n','systemctl','start',updater.UNIT)
+
+    def test_unknown_service_scope_is_rejected(self):
+        updater.atomic(self.root/'config.json', {'url':'https://example.com','branch':'feat/oracle-server','serviceScope':'other'})
+        with patch.object(updater,'run') as run:
+            with self.assertRaisesRegex(RuntimeError,'scope'):updater.service('start')
+            run.assert_not_called()
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)

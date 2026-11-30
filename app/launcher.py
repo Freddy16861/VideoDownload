@@ -28,6 +28,16 @@ def open_when_ready(url, stop):
 
 def bind_listener(host, port, fallback=False):
     """Keep ownership of the selected port until Uvicorn takes over."""
+    if os.name != 'nt' and os.getenv('LISTEN_PID') == str(os.getpid()):
+        if os.getenv('LISTEN_FDS') != '1':
+            raise RuntimeError('Expected exactly one systemd listening socket')
+        listener = socket.socket(fileno=3)
+        if (listener.family != socket.AF_INET or
+                listener.getsockname() != (host, port) or
+                not listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN)):
+            listener.close()
+            raise RuntimeError('Systemd listener identity does not match this service')
+        return listener
     ports = range(port, min(port + 30, 65536)) if fallback and port else [port]
     last_error = None
     for candidate in ports:

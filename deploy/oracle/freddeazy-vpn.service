@@ -1,0 +1,12 @@
+[Unit]
+Description=Freddeazy isolated WireGuard VPN WireGuard network
+Wants=network-online.target
+After=network-online.target
+Before=freddeazy.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 /usr/local/libexec/freddeazy-vpn-network.py up
+ExecStop=/usr/bin/python3 /usr/local/libexec/freddeazy-vpn-network.py down
+UMask=0077

@@ -52,6 +52,15 @@ def config():
     return value
 
 
+def service(*args, **kwargs):
+    """Only the project's fixed unit may be controlled with sudo."""
+    scope = config().get('serviceScope', 'user') if (ROOT/'config.json').exists() else 'user'
+    if scope not in ('user', 'system'):
+        raise RuntimeError('Invalid service scope')
+    prefix = ('sudo', '-n', 'systemctl') if scope == 'system' else ('systemctl', '--user')
+    return run(*prefix, *args, UNIT, **kwargs)
+
+
 def environment():
     values = {}
     for line in (ROOT/'shared/server.env').read_text(encoding='utf-8').splitlines():
@@ -92,7 +101,7 @@ def health(expected, url):
 
 
 def verify_service():
-    result=run('systemctl','--user','show',UNIT,'--property=ExecStart','--value',capture_output=True,text=True)
+    result=service('show','--property=ExecStart','--value',capture_output=True,text=True)
     if str(ROOT/'current/.venv/bin/python') not in result.stdout:
         raise RuntimeError('Service identity does not match this project')
 
@@ -146,10 +155,10 @@ def recover():
         if old.parent != ROOT/'releases' or not re.fullmatch('[a-f0-9]{40}',old.name):
             raise RuntimeError('Invalid recovery target')
         link('current',old)
-        run('systemctl','--user','restart',UNIT)
+        service('restart')
         health(old.name,config()['url'])
     else:
-        run('systemctl','--user','stop',UNIT)
+        service('stop')
         (ROOT/'current').unlink(missing_ok=True)
     journal.unlink()
     (ROOT/'shared/data/.maintenance').unlink(missing_ok=True)
@@ -167,9 +176,9 @@ def activate(target, cfg):
         if old and deployment()['busy']:
             raise RuntimeError('Downloads, parsing or file transfers are active; try again later')
         atomic(ROOT/'transaction.json',{'old':str(old) if old else None,'new':str(target)})
-        run('systemctl','--user','stop',UNIT)
+        service('stop')
         link('current',target)
-        run('systemctl','--user','start',UNIT)
+        service('start')
         health(target.name,cfg['url'])
         if old:link('previous',old)
         (ROOT/'transaction.json').unlink()
@@ -187,16 +196,16 @@ def control(action):
     if current is None:
         raise RuntimeError('No deployed release; perform the first update')
     if action=='start':
-        run('systemctl','--user','start',UNIT)
+        service('start')
         health(current.name,config()['url'])
     else:
-        active=run('systemctl','--user','show',UNIT,'--property=ActiveState','--value',capture_output=True,text=True).stdout.strip()
+        active=service('show','--property=ActiveState','--value',capture_output=True,text=True).stdout.strip()
         if active=='inactive':return
         maintenance=ROOT/'shared/data/.maintenance'
         maintenance.touch()
         try:
             if deployment()['busy']:raise RuntimeError('Active downloads or transfers; stop refused')
-            run('systemctl','--user','stop',UNIT)
+            service('stop')
         finally:maintenance.unlink(missing_ok=True)
 
 
@@ -246,6 +255,8 @@ def main():
                     raise RuntimeError('Less than 20 GB free; release preparation refused')
                 target=prepare(cfg) if args.action=='update' else release_path('previous')
                 if target is None:raise RuntimeError('No previous release')
+                if cfg.get('serviceScope') == 'system' and 'LISTEN_FDS' not in (target/'app/launcher.py').read_text():
+                    raise RuntimeError('This release predates VPN socket activation; use the documented infrastructure rollback')
                 # Future clicks use the updater shipped with this successful release.
                 source=target/'deploy/oracle/updater.py'
                 compile(source.read_text(encoding='utf-8'),str(source),'exec')

@@ -34,6 +34,8 @@ Cookie、临时下载、错误报告及运行日志位于数据目录，均不�
 
 ## 运维与验证
 
+Oracle 的可选 VPN 运行方式见 `docs/ORACLE_VPN.md`：系统级应用单元以 ubuntu 身份加入 WireGuard 独立网络命名空间，主机 socket activation 保留 Nginx 的回环入口；应用及子进程公网请求经过 VPN，主机管理连接和其他服务路由不变。更新器通过显式 `serviceScope=system` 控制固定系统单元；默认仍控制用户单元。旧于 socket activation 的 release 不能直接作为此基础设施的代码回退目标。
+
 - 启动/迁移：`docs/RUN_MODES.md`；发行：`docs/DISTRIBUTION.md`。
 - 日志：`docs/RUNTIME_LOGGING.md`；错误报告：`docs/LOCAL_ERROR_REPORTS.md`。
 - 回归：`python scripts/run_tests.py`（独立临时数据目录）；静态介绍页：`node --test tests/test_website.cjs`。诊断提示仅列出当前服务创建/接收的报告，避免同目录测试进程的报告弹进正在使用的网页。
