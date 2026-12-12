@@ -73,3 +73,6 @@ Thumbs.db
 
 # Local background service state and logs
 .local-server/
+
+# Real server settings stay local; deploy/windows/config.example.json is the template
+/deploy/windows/config.json

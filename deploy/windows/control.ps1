@@ -12,7 +12,7 @@ $logFile=Join-Path $logRoot 'vps-control.log'
 function Invoke-Vps([string]$Command) {
     $sshArgs=@('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=15',
         '-o','ServerAliveInterval=15','-o',"UserKnownHostsFile=$(Join-Path $connectionRoot 'oracle-known-hosts')",
-        '-i',(Join-Path $connectionRoot 'your-ssh-key.key'),$settings.host)
+        '-i',(Join-Path $connectionRoot $settings.keyFile),$settings.host)
     $savedPreference=$ErrorActionPreference
     try {
         $ErrorActionPreference='Continue'
@@ -25,9 +25,10 @@ function Invoke-Vps([string]$Command) {
 }
 try {
     # Commands below deliberately have fixed project/service identities.
-    if($settings.remoteRoot -ne '/home/ubuntu/freddeazy' -or $settings.host -ne 'ubuntu@YOUR_SERVER_IP') {throw '配置的服务器身份不匹配。'}
+    if($settings.remoteRoot -ne '/home/ubuntu/freddeazy') {throw '配置的服务器身份不匹配。'}
+    if(-not $settings.host -or $settings.host -match 'YOUR_SERVER_IP' -or -not $settings.keyFile){throw '请先按 config.example.json 在 config.json 填写 host 和 keyFile。'}
     if($settings.url -notmatch '^https://[a-z0-9.-]+/?$'){throw '尚未完成首次部署：请先确认域名并填写 .project-launcher/config.json 的 url。'}
-    foreach($file in @('oracle-known-hosts','your-ssh-key.key')){
+    foreach($file in @('oracle-known-hosts',$settings.keyFile)){
         if(-not(Test-Path -LiteralPath (Join-Path $connectionRoot $file))){throw "缺少连接文件：$file"}
     }
     if($Action -eq 'Check'){
