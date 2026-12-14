@@ -26,5 +26,5 @@ def probe(entry):
  out['elapsed']=round(time.monotonic()-t,2);return out
 with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
  results=list(ex.map(probe,enumerate(urls)))
-Path('DOMESTIC_DIAGNOSIS.json').write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf-8')
+Path('docs/reports/DOMESTIC_DIAGNOSIS.json').write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps(results,ensure_ascii=False,indent=2))

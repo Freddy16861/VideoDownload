@@ -28,6 +28,6 @@ try:
 except Exception as e:record['error']=str(e)[:400]
 finally:
  proc.terminate();proc.wait(timeout=15);log.close()
- (ROOT/'ACCEPTANCE_DOMESTIC.json').write_text(json.dumps(record,ensure_ascii=False,indent=2),encoding='utf-8')
+ (ROOT/'docs'/'reports'/'ACCEPTANCE_DOMESTIC.json').write_text(json.dumps(record,ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps(record,ensure_ascii=False,indent=2))
 if not record['passed']:sys.exit(1)

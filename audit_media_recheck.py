@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(prefix='audit-media-', dir=Path(__file__).paren
         old_task.func(*old_task.args, **old_task.kwargs)
     check('delayed_cleanup_preserves_active_replacement', pending.exists(), True)
 
-output = Path(__file__).with_name('AUDIT_MEDIA_RECHECK_RESULTS.json')
+output = Path(__file__).parent / 'docs' / 'reports' / 'AUDIT_MEDIA_RECHECK_RESULTS.json'
 output.write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps(results,ensure_ascii=False,indent=2))
 print('Failed:',sum(not r['passed'] for r in results))

@@ -105,7 +105,7 @@ except StopIteration:
     pass
 else:
     raise RuntimeError('Unexpected asynchronous I/O in offline audit')
-output = Path(__file__).with_name('AUDIT_RECHECK_RESULTS.json')
+output = Path(__file__).parent / 'docs' / 'reports' / 'AUDIT_RECHECK_RESULTS.json'
 output.write_text(json.dumps(observations, ensure_ascii=False, indent=2), encoding='utf-8')
 print(json.dumps(observations, ensure_ascii=False, indent=2))
 print('Requirement failures:', sum(not item['meets_requirement'] for item in observations))

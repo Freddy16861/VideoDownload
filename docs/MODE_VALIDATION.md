@@ -7,7 +7,7 @@
 - 原链接 `BV1kX4y1k7ce` 主线路中断、缺少官方备用回退及 Windows 残留文件句柄问题已修复；增加 512 KiB 分段和短响应检测。
 - 100 项 Python 回归通过；原视频1080P完整下载及最终源码/桌面EXE的720P完整下载通过，均约181秒且音视频齐全。
 - 当前 ZIP SHA-256：`df494e894f424bf5e7159d38d3a95ff5bb5027ebcd92b016a3e34999dbe34706`。
-- 最终证据 `validation_modes/bilibili-repro/final.json`；详见 [B站修复记录](../BILIBILI_DOWNLOAD_FIX.md)。
+- 最终证据 `validation_modes/bilibili-repro/final.json`；详见 [B站修复记录](reports/BILIBILI_DOWNLOAD_FIX.md)。
 - 下方保留转型与总览加入时的历史验证记录，旧 ZIP 哈希不代表当前交付物。
 
 ## 项目总览追加验收（历史）

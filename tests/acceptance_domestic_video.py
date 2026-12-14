@@ -103,5 +103,5 @@ finally:
         try:api('/api/jobs/'+job_id,method='DELETE')
         except Exception:pass
     proc.terminate();proc.wait(timeout=15);log.close()
-    (ROOT/'ACCEPTANCE_DOMESTIC_VIDEO.json').write_text(json.dumps(records,ensure_ascii=False,indent=2),encoding='utf-8')
+    (ROOT/'docs'/'reports'/'ACCEPTANCE_DOMESTIC_VIDEO.json').write_text(json.dumps(records,ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps(records,ensure_ascii=False,indent=2))

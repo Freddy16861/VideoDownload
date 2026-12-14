@@ -38,6 +38,6 @@ async def run():
             entry.update(status='error',error=str(exc)[:500])
         entry['elapsed_seconds']=round(time.monotonic()-start,2)
         records.append(entry)
-        Path('LIVE_VALIDATION.json').write_text(json.dumps(records,ensure_ascii=False,indent=2),encoding='utf-8')
+        Path('docs/reports/LIVE_VALIDATION.json').write_text(json.dumps(records,ensure_ascii=False,indent=2),encoding='utf-8')
         print(json.dumps(entry,ensure_ascii=False),flush=True)
 asyncio.run(run())
